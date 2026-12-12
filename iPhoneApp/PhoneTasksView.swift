@@ -15,6 +15,7 @@ struct PhoneTasksView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 list(now: context.date)
             }
+            .themedListBackground()
             .navigationTitle("タスク")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -66,10 +67,13 @@ struct PhoneTasksView: View {
             List {
                 if !overdue.isEmpty {
                     Section {
-                        ForEach(overdue) { task in row(task, now: now) }
+                        ForEach(overdue) { task in
+                            row(task, now: now)
+                                .listRowBackground(Theme.overdueBackground)
+                        }
                     } header: {
                         Text("未完了（時間を過ぎています）")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.overdue)
                     }
                 }
                 if !upcoming.isEmpty {
@@ -100,13 +104,13 @@ struct PhoneTasksView: View {
             } label: {
                 Label("完了", systemImage: "checkmark")
             }
-            .tint(.green)
+            .tint(Theme.accent)
             Button {
                 store.snooze(task.id)
             } label: {
                 Label("あとで", systemImage: "bell")
             }
-            .tint(.orange)
+            .tint(Theme.snooze)
         }
         .swipeActions(edge: .leading) {
             Button(role: .destructive) {
@@ -130,7 +134,7 @@ struct PhoneTaskRow: View {
             Button(action: onComplete) {
                 Image(systemName: "circle")
                     .font(.title2)
-                    .foregroundStyle(overdue ? Color.red : Color.secondary)
+                    .foregroundStyle(overdue ? Theme.overdue : Color.secondary)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("\(task.title)を完了")
@@ -142,16 +146,17 @@ struct PhoneTaskRow: View {
                      ? "\(DurationFormatter.clock(task.dueDate)) を過ぎています"
                      : "\(DurationFormatter.clock(task.dueDate)) まで")
                     .font(.caption)
-                    .foregroundStyle(overdue ? Color.red : Color.secondary)
+                    .foregroundStyle(overdue ? Theme.overdue : Color.secondary)
             }
             Spacer()
             if overdue {
                 Text("未完了")
                     .font(.subheadline.bold())
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.overdue)
             } else {
                 Text(task.dueDate, style: .timer)
-                    .font(.title3.monospacedDigit())
+                    .font(.title3.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(Theme.accent)
                     .multilineTextAlignment(.trailing)
             }
         }
@@ -176,10 +181,11 @@ struct PhoneTaskDetailView: View {
                     } else if task.isOverdue(at: context.date) {
                         Text("まだ完了していません")
                             .font(.headline)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.overdue)
                     } else {
                         Text(task.dueDate, style: .timer)
-                            .font(.largeTitle.monospacedDigit())
+                            .font(.largeTitle.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(Theme.accent)
                     }
                 }
                 if task.isActive {
@@ -191,7 +197,7 @@ struct PhoneTaskDetailView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.green)
+                    .tint(Theme.accent)
                     .controlSize(.large)
 
                     Button {
@@ -209,6 +215,8 @@ struct PhoneTaskDetailView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding()
+        .padding(.horizontal)
+        .padding(.top, 28)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 }

@@ -70,13 +70,15 @@ jobs:
             xcrun simctl boot "$udid" || true
             xcrun simctl bootstatus "$udid" -b
           done
-          xcrun simctl status_bar "$IPHONE" override --time "9:41" \
+          xcrun simctl status_bar "$IPHONE" override --time "$(TZ=Asia/Tokyo date +%H:%M)" \
             --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
           xcrun simctl install "$IPHONE" build/Build/Products/Debug-iphonesimulator/MultiTimer.app
           xcrun simctl install "$WATCH" build/Build/Products/Debug-watchsimulator/MultiTimerWatch.app
 
       - name: 画面ごとに写真を撮る
         env:
+          # アプリを日本時間で動かす（simctl launch は SIMCTL_CHILD_ の付いた環境変数をアプリに渡す）
+          SIMCTL_CHILD_TZ: Asia/Tokyo
           IPHONE: ${{ steps.sim.outputs.iphone }}
           WATCH: ${{ steps.sim.outputs.watch }}
         run: |
@@ -98,6 +100,10 @@ jobs:
           shoot "$IPHONE" com.nsoftlab.multitimer favorites iphone-4-お気に入り
           shoot "$IPHONE" com.nsoftlab.multitimer history   iphone-5-履歴
           shoot "$IPHONE" com.nsoftlab.multitimer settings  iphone-6-設定
+          # 夜勤など暗い場所での見え方
+          xcrun simctl ui "$IPHONE" appearance dark
+          shoot "$IPHONE" com.nsoftlab.multitimer tasks     iphone-7-タスク一覧（ダーク）
+          shoot "$IPHONE" com.nsoftlab.multitimer detail    iphone-8-タスク詳細（ダーク）
 
           shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp home      watch-1-ホーム
           shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp detail    watch-2-未完了

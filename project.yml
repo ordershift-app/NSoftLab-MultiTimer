@@ -91,6 +91,7 @@ targets:
       - path: Shared/Models
       - path: Shared/Storage
       - path: Shared/Logic/DurationFormatter.swift
+      - path: Shared/UI/Theme.swift
     info:
       path: WatchWidget/Info.plist
       properties:

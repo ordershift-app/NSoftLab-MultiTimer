@@ -21,10 +21,11 @@ struct WatchTaskDetailView: View {
                                 .foregroundStyle(.secondary)
                         } else if task.isOverdue(at: context.date) {
                             Text("まだ完了していません")
-                                .foregroundStyle(.red)
+                                .foregroundStyle(Theme.overdue)
                         } else {
                             Text(task.dueDate, style: .timer)
-                                .font(.title2.monospacedDigit())
+                                .font(.title2.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(Theme.accent)
                             Text("\(DurationFormatter.clock(task.dueDate)) まで")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
@@ -36,9 +37,12 @@ struct WatchTaskDetailView: View {
                                 dismiss()
                             } label: {
                                 Label("完了", systemImage: "checkmark")
+                                    .font(.headline)
+                                    .foregroundStyle(.black)
                                     .frame(maxWidth: .infinity)
                             }
-                            .tint(.green)
+                            .buttonStyle(.borderedProminent)
+                            .tint(Theme.accent)
 
                             Button {
                                 store.snooze(taskID)

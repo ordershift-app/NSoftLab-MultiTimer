@@ -33,6 +33,7 @@ struct PhoneFavoritesView: View {
                     }
                 }
             }
+            .themedListBackground()
             .navigationTitle("お気に入り")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -86,7 +87,7 @@ struct PhoneFavoritesView: View {
         HStack {
             if selecting {
                 Image(systemName: selection.contains(favorite.id) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.accent)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(favorite.title)
@@ -103,7 +104,7 @@ struct PhoneFavoritesView: View {
             if !selecting {
                 Image(systemName: "play.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.accent)
             }
         }
         .contentShape(Rectangle())
@@ -120,7 +121,7 @@ struct PhoneFavoritesView: View {
         }
         .swipeActions(edge: .leading) {
             Button("編集") { editing = favorite }
-                .tint(.blue)
+                .tint(Theme.accent)
         }
     }
 
@@ -188,10 +189,11 @@ struct FavoriteEditView: View {
                 }
                 if let errorMessage {
                     Section {
-                        Text(errorMessage).foregroundStyle(.red)
+                        Text(errorMessage).foregroundStyle(Theme.overdue)
                     }
                 }
             }
+            .themedListBackground()
             .navigationTitle(original == nil ? "お気に入りを追加" : "お気に入りを編集")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

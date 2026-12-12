@@ -113,7 +113,7 @@ struct MultiTimerWidgetView: View {
                         .lineLimit(1)
                     if nextIsOverdue {
                         Text("未完了")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.overdue)
                     } else {
                         Text(next.dueDate, style: .timer)
                             .monospacedDigit()

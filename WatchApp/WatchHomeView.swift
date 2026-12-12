@@ -25,12 +25,14 @@ struct WatchHomeView: View {
                 }
             }
             .toolbar {
-                ToolbarItemGroup(placement: .bottomBar) {
+                // 下に置くとタスクの行に重なるため、上の左右に置く
+                ToolbarItem(placement: .topBarLeading) {
                     NavigationLink(value: WatchRoute.voice) {
                         Image(systemName: "mic.fill")
                     }
                     .accessibilityLabel("音声で登録")
-                    Spacer()
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink(value: WatchRoute.favorites) {
                         Image(systemName: "star.fill")
                     }
@@ -65,7 +67,7 @@ struct WatchHomeView: View {
             VStack(spacing: 8) {
                 Image(systemName: "checkmark.circle")
                     .font(.title)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.done)
                 Text("タスクはありません")
                     .font(.headline)
                 Text("下のマイクかお気に入りから登録できます")
@@ -80,13 +82,17 @@ struct WatchHomeView: View {
                         NavigationLink(value: WatchRoute.task(task.id)) {
                             WatchTaskRow(task: task, now: now)
                         }
+                        .listRowBackground(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(task.isOverdue(at: now) ? Theme.overdueBackground : Theme.card)
+                        )
                         .swipeActions(edge: .trailing) {
                             Button {
                                 store.complete(task.id)
                             } label: {
                                 Label("完了", systemImage: "checkmark")
                             }
-                            .tint(.green)
+                            .tint(Theme.accent)
                         }
                     }
                 } footer: {
@@ -95,7 +101,7 @@ struct WatchHomeView: View {
                         Text("未完了")
                         Spacer()
                         Text("\(overdue) / \(tasks.count) 件")
-                            .foregroundStyle(overdue > 0 ? Color.red : Color.secondary)
+                            .foregroundStyle(overdue > 0 ? Theme.overdue : Color.secondary)
                     }
                     .font(.footnote)
                 }
@@ -118,7 +124,7 @@ struct WatchTaskRow: View {
                 if overdue {
                     Text("未完了")
                         .font(.caption2)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.overdue)
                 } else {
                     Text("\(DurationFormatter.clock(task.dueDate)) まで")
                         .font(.caption2)
@@ -128,11 +134,12 @@ struct WatchTaskRow: View {
             Spacer(minLength: 4)
             if overdue {
                 Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.overdue)
                     .font(.title3)
             } else {
                 Text(task.dueDate, style: .timer)
-                    .font(.title3.monospacedDigit())
+                    .font(.title3.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(Theme.accent)
                     .multilineTextAlignment(.trailing)
             }
         }

@@ -63,13 +63,14 @@ struct PhoneSettingsView: View {
                         .font(.footnote)
                     Text("患者さんのお名前など、個人が分かる言葉はタスク名に入れないでください。")
                         .font(.footnote)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.snooze)
                 }
 
                 Section {
                     LabeledContent("バージョン", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-")
                 }
             }
+            .themedListBackground()
             .navigationTitle("設定")
         }
     }

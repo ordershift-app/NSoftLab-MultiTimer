@@ -77,7 +77,7 @@ struct PhoneAddTaskView: View {
                         Section("認識結果") {
                             if parsed.isEmpty {
                                 Text(TaskError.nothingRecognized.localizedDescription)
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(Theme.snooze)
                             } else {
                                 ForEach(parsed.indices, id: \.self) { i in
                                     LabeledContent(parsed[i].title, value: parsed[i].specText)
@@ -90,10 +90,11 @@ struct PhoneAddTaskView: View {
                 if let errorMessage {
                     Section {
                         Text(errorMessage)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.overdue)
                     }
                 }
             }
+            .themedListBackground()
             .navigationTitle("タスクを登録")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

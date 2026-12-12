@@ -9,6 +9,7 @@ struct MultiTimerApp: App {
         WindowGroup {
             PhoneRootView()
                 .environmentObject(store)
+                .tint(Theme.accent)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { store.refresh() }
                 }

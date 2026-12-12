@@ -22,7 +22,7 @@ struct WatchVoiceAddView: View {
                     if parsed.isEmpty {
                         Text(TaskError.nothingRecognized.localizedDescription)
                             .font(.caption2)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.snooze)
                     } else {
                         Text("認識結果")
                             .font(.caption2)
@@ -43,14 +43,14 @@ struct WatchVoiceAddView: View {
                             Text(parsed.count > 1 ? "\(parsed.count)件を登録" : "登録")
                                 .frame(maxWidth: .infinity)
                         }
-                        .tint(.blue)
+                        .tint(Theme.accent)
                     }
                 }
 
                 if let errorMessage {
                     Text(errorMessage)
                         .font(.caption2)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.overdue)
                 }
             }
         }

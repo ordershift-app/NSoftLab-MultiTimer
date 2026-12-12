@@ -9,6 +9,7 @@ struct MultiTimerWatchApp: App {
         WindowGroup {
             WatchHomeView()
                 .environmentObject(store)
+                .tint(Theme.accent)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { store.refresh() }
                 }
