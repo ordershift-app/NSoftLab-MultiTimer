@@ -121,7 +121,7 @@ enum NotificationPlanner {
         guard let base = open.map(\.dueDate).min() else { return [] }
         let settings = input.settings
         let interval = Double(max(1, settings.nudgeIntervalMinutes) * 60)
-        let steps: [TimeInterval] = settings.nudgeEscalation ? [5 * 60, 10 * 60] : []
+        let steps: [TimeInterval] = settings.nudgeEscalation ? [5.0 * 60, 10.0 * 60] : []
         let stopAt: Date? = input.shift.flatMap { $0.isActive(at: input.now) ? $0.end : nil }
 
         // 基準の時刻から、いまより後の最初の回まで進める
