@@ -1,0 +1,115 @@
+name: Screenshots
+
+# 見本データを入れたアプリをシミュレーターで開き、画面ごとに写真を撮る。
+# macOS の実行時間は無料枠を多く使うので、手動（Actions 画面の「Run workflow」か gh workflow run）で動かす。
+on:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    name: iPhone・Apple Watch の画面写真
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: XcodeGen を入れて Xcode プロジェクトを作る
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: 写真を撮るシミュレーターを選ぶ
+        id: sim
+        run: |
+          xcrun simctl list devices available -j > devices.json
+          pick() {
+            python3 - "$1" "$2" <<'PY'
+          import json, sys
+          platform, preferred = sys.argv[1], sys.argv[2].split("|")
+          devices = json.load(open("devices.json"))["devices"]
+          runtimes = sorted((r for r in devices if f".{platform}-" in r), reverse=True)
+          candidates = [d for r in runtimes for d in devices[r]]
+          for name in preferred:
+              for d in candidates:
+                  if d["name"].startswith(name):
+                      print(d["udid"]); sys.exit(0)
+          sys.exit(f"{platform} のシミュレーターが見つかりません")
+          PY
+          }
+          IPHONE=$(pick iOS "iPhone 16 Pro|iPhone 16|iPhone")
+          WATCH=$(pick watchOS "Apple Watch Series 10 (46mm)|Apple Watch Series 10|Apple Watch Series|Apple Watch")
+          echo "iphone=$IPHONE" >> "$GITHUB_OUTPUT"
+          echo "watch=$WATCH" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep -E "$IPHONE|$WATCH"
+
+      - name: アプリをビルド
+        env:
+          IPHONE: ${{ steps.sim.outputs.iphone }}
+          WATCH: ${{ steps.sim.outputs.watch }}
+        run: |
+          for target in "MultiTimer:$IPHONE" "MultiTimerWatch:$WATCH"; do
+            scheme="${target%%:*}"; udid="${target#*:}"
+            xcodebuild build \
+              -project MultiTimer.xcodeproj \
+              -scheme "$scheme" \
+              -destination "id=$udid" \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              > "xcodebuild-$scheme.log" 2>&1 && status=0 || status=$?
+            grep -E "error:|\*\* BUILD" "xcodebuild-$scheme.log" || true
+            if [ "$status" -ne 0 ]; then tail -n 80 "xcodebuild-$scheme.log"; exit "$status"; fi
+          done
+
+      - name: シミュレーターを起動してアプリを入れる
+        env:
+          IPHONE: ${{ steps.sim.outputs.iphone }}
+          WATCH: ${{ steps.sim.outputs.watch }}
+        run: |
+          for udid in "$IPHONE" "$WATCH"; do
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid" -b
+          done
+          xcrun simctl status_bar "$IPHONE" override --time "9:41" \
+            --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl install "$IPHONE" build/Build/Products/Debug-iphonesimulator/MultiTimer.app
+          xcrun simctl install "$WATCH" build/Build/Products/Debug-watchsimulator/MultiTimerWatch.app
+
+      - name: 画面ごとに写真を撮る
+        env:
+          IPHONE: ${{ steps.sim.outputs.iphone }}
+          WATCH: ${{ steps.sim.outputs.watch }}
+        run: |
+          mkdir -p screenshots
+          shoot() {
+            local udid="$1" bundle="$2" screen="$3" file="$4"
+            xcrun simctl launch --terminate-running-process "$udid" "$bundle" -screenshot "$screen"
+            sleep 6
+            xcrun simctl io "$udid" screenshot "screenshots/$file.png"
+            echo "撮影：$file"
+          }
+          # 起動直後は読み込みが遅いことがあるので、1 回目は空打ち
+          xcrun simctl launch "$IPHONE" com.nsoftlab.multitimer -screenshot tasks; sleep 8
+          xcrun simctl launch "$WATCH" com.nsoftlab.multitimer.watchkitapp -screenshot home; sleep 8
+
+          shoot "$IPHONE" com.nsoftlab.multitimer tasks     iphone-1-タスク一覧
+          shoot "$IPHONE" com.nsoftlab.multitimer detail    iphone-2-タスク詳細
+          shoot "$IPHONE" com.nsoftlab.multitimer add       iphone-3-登録
+          shoot "$IPHONE" com.nsoftlab.multitimer favorites iphone-4-お気に入り
+          shoot "$IPHONE" com.nsoftlab.multitimer history   iphone-5-履歴
+          shoot "$IPHONE" com.nsoftlab.multitimer settings  iphone-6-設定
+
+          shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp home      watch-1-ホーム
+          shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp detail    watch-2-未完了
+          shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp voice     watch-3-音声登録
+          shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp favorites watch-4-お気に入り
+
+      - name: 写真を保存
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            screenshots/
+            xcodebuild-*.log
+          if-no-files-found: ignore

@@ -38,6 +38,19 @@ struct WatchHomeView: View {
                 }
             }
         }
+        .task {
+            // 画面写真用の起動オプション
+            switch ScreenshotMode.screen {
+            case "detail":
+                if let id = store.activeTasks.first?.id { path = [.task(id)] }
+            case "voice":
+                path = [.voice]
+            case "favorites":
+                path = [.favorites]
+            default:
+                break
+            }
+        }
         .onChange(of: store.focusedTaskID) { _, id in
             guard let id else { return }
             path = [.task(id)]

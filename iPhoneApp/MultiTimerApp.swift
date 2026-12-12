@@ -18,22 +18,39 @@ struct MultiTimerApp: App {
 
 struct PhoneRootView: View {
     @EnvironmentObject private var store: TaskStore
+    @State private var tab = PhoneRootView.initialTab
 
     var body: some View {
         VStack(spacing: 0) {
-            TabView {
+            TabView(selection: $tab) {
                 PhoneTasksView()
                     .tabItem { Label("タスク", systemImage: "checklist") }
+                    .tag(0)
                 PhoneFavoritesView()
                     .tabItem { Label("お気に入り", systemImage: "star") }
+                    .tag(1)
                 PhoneHistoryView()
                     .tabItem { Label("履歴", systemImage: "clock.arrow.circlepath") }
+                    .tag(2)
                 PhoneSettingsView()
                     .tabItem { Label("設定", systemImage: "gearshape") }
+                    .tag(3)
             }
             if store.limits.showsPhoneAds {
                 AdBannerPlaceholder()
             }
+        }
+    }
+}
+
+extension PhoneRootView {
+    /// 画面写真用の起動オプションで最初に開くタブ。ふだんは「タスク」
+    static var initialTab: Int {
+        switch ScreenshotMode.screen {
+        case "favorites": return 1
+        case "history": return 2
+        case "settings": return 3
+        default: return 0
         }
     }
 }

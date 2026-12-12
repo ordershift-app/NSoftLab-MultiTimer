@@ -34,6 +34,17 @@ struct PhoneTasksView: View {
                     .presentationDetents([.medium])
             }
         }
+        .task {
+            // 画面写真用の起動オプション
+            switch ScreenshotMode.screen {
+            case "add":
+                showAdd = true
+            case "detail":
+                store.focusedTaskID = store.activeTasks.first?.id
+            default:
+                break
+            }
+        }
         .onChange(of: store.focusedTaskID) { _, id in
             guard let id else { return }
             focused = FocusedTask(id: id)

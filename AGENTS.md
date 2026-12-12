@@ -6,6 +6,7 @@
 
 - 開発者は Windows で作業している。**ローカルで Swift のビルド・実行はできない**。
 - ビルドとテストは GitHub Actions（`.github/workflows/build.yml`、macOS）で行う。変更後は push して CI の結果で確かめる。
+- 画面写真は `.github/workflows/screenshots.yml`（手動実行）。アプリを `-screenshot <画面名>` で起動すると見本データで指定画面が開く（`Shared/Services/ScreenshotMode.swift`、開発版のみ）。
 - `.xcodeproj` は XcodeGen が `project.yml` から作る。リポジトリには入れない。直接編集しない。
 
 ## 書き方

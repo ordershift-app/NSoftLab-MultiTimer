@@ -55,6 +55,12 @@ struct WatchVoiceAddView: View {
             }
         }
         .navigationTitle("音声で登録")
+        .task {
+            // 画面写真用：話しかけたあとの状態を見本で表示
+            if ScreenshotMode.screen == "voice", text.isEmpty {
+                text = "点滴確認、30分後"
+            }
+        }
     }
 
     private func register() {
