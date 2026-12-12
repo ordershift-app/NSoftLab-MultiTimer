@@ -97,6 +97,8 @@ jobs:
           shoot "$IPHONE" com.nsoftlab.multitimer tasks     iphone-1-タスク一覧
           shoot "$IPHONE" com.nsoftlab.multitimer detail    iphone-2-タスク詳細
           shoot "$IPHONE" com.nsoftlab.multitimer add       iphone-3-登録
+          shoot "$IPHONE" com.nsoftlab.multitimer calendar    iphone-10-予定
+          shoot "$IPHONE" com.nsoftlab.multitimer scheduleAdd iphone-11-予定の追加
           shoot "$IPHONE" com.nsoftlab.multitimer favorites iphone-4-お気に入り
           shoot "$IPHONE" com.nsoftlab.multitimer history   iphone-5-履歴
           shoot "$IPHONE" com.nsoftlab.multitimer settings  iphone-6-設定

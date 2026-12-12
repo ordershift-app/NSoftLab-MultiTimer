@@ -56,8 +56,12 @@ struct PhoneTasksView: View {
     @ViewBuilder
     private func list(now: Date) -> some View {
         let overdue = store.overdueTasks(at: now)
-        let upcoming = store.upcomingTasks(at: now)
-        if overdue.isEmpty && upcoming.isEmpty {
+        let upcomingAll = store.upcomingTasks(at: now)
+        // 24 時間以内は残り時間つきで「進行中」、それより先は日付つきで「これからの予定」
+        let soonLimit = now.addingTimeInterval(24 * 60 * 60)
+        let upcoming = upcomingAll.filter { $0.dueDate <= soonLimit }
+        let later = upcomingAll.filter { $0.dueDate > soonLimit }
+        if overdue.isEmpty && upcomingAll.isEmpty {
             ContentUnavailableView {
                 Label("タスクはありません", systemImage: "checkmark.circle")
             } description: {
@@ -80,11 +84,16 @@ struct PhoneTasksView: View {
                         ForEach(upcoming) { task in row(task, now: now) }
                     }
                 }
+                if !later.isEmpty {
+                    Section("これからの予定") {
+                        ForEach(later) { task in row(task, now: now) }
+                    }
+                }
                 Section {
                     EmptyView()
                 } footer: {
                     if let max = store.limits.maxActiveTasks {
-                        Text("無料版は同時に\(max)件まで（いま\(overdue.count + upcoming.count)件）")
+                        Text("無料版は同時に\(max)件まで（いま\(overdue.count + upcomingAll.count)件）")
                     }
                 }
             }
@@ -152,6 +161,11 @@ struct PhoneTaskRow: View {
                 Text("未完了")
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.overdue)
+            } else if task.dueDate.timeIntervalSince(now) > 24 * 60 * 60 {
+                // 1 日より先は残り時間ではなく日付で
+                Text(DurationFormatter.dayClock(task.dueDate))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
             } else {
                 Text(task.dueDate, style: .timer)
                     .font(.title3.monospacedDigit().weight(.semibold))

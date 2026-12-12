@@ -173,6 +173,89 @@ final class TaskStore: ObservableObject {
         commit()
     }
 
+    // MARK: - 繰り返し予定（有料版）
+
+    /// 続いている繰り返し予定
+    var activeSchedules: [Schedule] {
+        state.schedules.filter { !$0.isStopped }
+    }
+
+    /// 繰り返し予定を作る。次の 1 回分のタスクはすぐに作られる。
+    @discardableResult
+    func addSchedule(title: String, start: Date, rule: RepeatRule, endDate: Date? = nil) throws -> Schedule {
+        guard limits.allowsBulkAndRepeat else { throw TaskError.proOnly }
+        switch rule {
+        case .weekly(let weekdays):
+            guard !weekdays.isEmpty, weekdays.allSatisfy({ (1...7).contains($0) }) else { throw TaskError.invalidRepeat }
+        case .monthlyDay(let day):
+            guard (1...31).contains(day) else { throw TaskError.invalidRepeat }
+        case .monthlyWeekday(let ordinal, let weekday):
+            guard (1...RepeatRule.lastOrdinal).contains(ordinal), (1...7).contains(weekday) else { throw TaskError.invalidRepeat }
+        case .daily:
+            break
+        }
+        let current = now()
+        let schedule = Schedule(
+            title: Self.normalizedTitle(title),
+            start: start,
+            rule: rule,
+            endDate: endDate,
+            createdAt: current
+        )
+        guard ScheduleEngine.nextOccurrence(of: schedule, after: current, calendar: calendar) != nil else {
+            throw TaskError.noUpcomingOccurrence
+        }
+        state.schedules.append(schedule)
+        commit()
+        return schedule
+    }
+
+    /// 繰り返しをやめる。これから先の回のタスクも取り消す（過ぎて未完了の回は残す）。
+    func stopSchedule(_ id: UUID) {
+        guard let index = state.schedules.firstIndex(where: { $0.id == id }) else { return }
+        let current = now()
+        state.schedules[index].isStopped = true
+        state.schedules[index].updatedAt = current
+        for i in state.tasks.indices where state.tasks[i].scheduleID == id
+            && state.tasks[i].isActive && state.tasks[i].dueDate > current {
+            state.tasks[i].status = .cancelled
+            state.tasks[i].completedAt = current
+            state.tasks[i].updatedAt = current
+        }
+        commit()
+    }
+
+    /// 繰り返し予定から、必要な回のタスクを作る。
+    /// ・アプリを開いていなかった間に過ぎた回（直近 3 日分まで）→ 時間切れのタスクとして
+    /// ・次の 1 回 → これから通知するタスクとして
+    /// タスクの ID は予定と日時から決まるので、何度呼んでも二重にはならない。
+    private func materializeSchedules(now current: Date) {
+        let existing = Set(state.tasks.map(\.id))
+        for index in state.schedules.indices {
+            let schedule = state.schedules[index]
+            guard !schedule.isStopped, schedule.origin == .current else { continue }
+
+            let missedFrom = max(schedule.generatedUntil, current.addingTimeInterval(-3 * 24 * 60 * 60))
+            var dates = ScheduleEngine.occurrences(of: schedule, after: missedFrom, through: current, calendar: calendar)
+            // 次の回がまだ作られていなければ作る
+            if schedule.generatedUntil <= current,
+               let next = ScheduleEngine.nextOccurrence(of: schedule, after: current, calendar: calendar) {
+                dates.append(next)
+            }
+            guard let last = dates.last, last > schedule.generatedUntil else { continue }
+
+            for date in dates {
+                let id = Schedule.occurrenceID(scheduleID: schedule.id, date: date)
+                guard !existing.contains(id) else { continue }
+                var task = TaskItem(id: id, title: schedule.title, dueDate: date, createdAt: current, origin: schedule.origin)
+                task.scheduleID = schedule.id
+                state.tasks.append(task)
+            }
+            state.schedules[index].generatedUntil = last
+            state.schedules[index].updatedAt = current
+        }
+    }
+
     // MARK: - お気に入り
 
     func addFavorite(title: String, duration: TimeInterval, mode: WorkMode? = nil) throws {
@@ -248,6 +331,7 @@ final class TaskStore: ObservableObject {
     /// 変更を保存し、通知・同期・文字盤に反映する
     private func commit(sendSync: Bool = true) {
         let current = now()
+        materializeSchedules(now: current)
         state.prune(now: current, retentionDays: limits.historyRetentionDays)
         storage.save(state)
         notifier?.reschedule(

@@ -134,6 +134,12 @@ struct WatchTaskRow: View {
                 Image(systemName: "exclamationmark.circle.fill")
                     .foregroundStyle(Theme.overdue)
                     .font(.title3)
+            } else if task.dueDate.timeIntervalSince(now) > 24 * 60 * 60 {
+                // 1 日より先は残り時間ではなく日付で
+                Text(DurationFormatter.dayClock(task.dueDate))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
             } else {
                 Text(task.dueDate, style: .timer)
                     .font(.title3.monospacedDigit().weight(.semibold))

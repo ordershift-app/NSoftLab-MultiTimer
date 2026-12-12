@@ -28,15 +28,18 @@ struct PhoneRootView: View {
                 PhoneTasksView()
                     .tabItem { Label("タスク", systemImage: "checklist") }
                     .tag(0)
+                PhoneCalendarView()
+                    .tabItem { Label("予定", systemImage: "calendar") }
+                    .tag(1)
                 PhoneFavoritesView()
                     .tabItem { Label("お気に入り", systemImage: "star") }
-                    .tag(1)
+                    .tag(2)
                 PhoneHistoryView()
                     .tabItem { Label("履歴", systemImage: "clock.arrow.circlepath") }
-                    .tag(2)
+                    .tag(3)
                 PhoneSettingsView()
                     .tabItem { Label("設定", systemImage: "gearshape") }
-                    .tag(3)
+                    .tag(4)
             }
             if store.limits.showsPhoneAds {
                 AdBannerPlaceholder()
@@ -49,9 +52,10 @@ extension PhoneRootView {
     /// 画面写真用の起動オプションで最初に開くタブ。ふだんは「タスク」
     static var initialTab: Int {
         switch ScreenshotMode.screen {
-        case "favorites": return 1
-        case "history": return 2
-        case "settings": return 3
+        case "calendar", "scheduleAdd": return 1
+        case "favorites": return 2
+        case "history": return 3
+        case "settings": return 4
         default: return 0
         }
     }

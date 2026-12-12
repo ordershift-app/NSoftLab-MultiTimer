@@ -19,4 +19,24 @@ enum DurationFormatter {
         let c = calendar.dateComponents([.hour, .minute], from: date)
         return String(format: "%d:%02d", c.hour ?? 0, c.minute ?? 0)
     }
+
+    /// "12/20(金) 14:00"
+    static func dayClock(_ date: Date, calendar: Calendar = .current) -> String {
+        let c = calendar.dateComponents([.month, .day, .weekday], from: date)
+        let weekday = ["日", "月", "火", "水", "木", "金", "土"][((c.weekday ?? 1) - 1) % 7]
+        return "\(c.month ?? 0)/\(c.day ?? 0)(\(weekday)) \(clock(date, calendar: calendar))"
+    }
+
+    /// "2026年12月"
+    static func yearMonth(_ date: Date, calendar: Calendar = .current) -> String {
+        let c = calendar.dateComponents([.year, .month], from: date)
+        return "\(c.year ?? 0)年\(c.month ?? 0)月"
+    }
+
+    /// "12月20日(金)"
+    static func monthDay(_ date: Date, calendar: Calendar = .current) -> String {
+        let c = calendar.dateComponents([.month, .day, .weekday], from: date)
+        let weekday = ["日", "月", "火", "水", "木", "金", "土"][((c.weekday ?? 1) - 1) % 7]
+        return "\(c.month ?? 0)月\(c.day ?? 0)日(\(weekday))"
+    }
 }

@@ -29,6 +29,8 @@ enum TaskError: LocalizedError, Equatable {
     case pastDate
     case invalidDuration
     case nothingRecognized
+    case invalidRepeat
+    case noUpcomingOccurrence
 
     var errorDescription: String? {
         switch self {
@@ -42,6 +44,10 @@ enum TaskError: LocalizedError, Equatable {
             return "過ぎた時刻は登録できません。"
         case .invalidDuration:
             return "時間を指定してください。"
+        case .invalidRepeat:
+            return "繰り返しの設定を確認してください（毎週なら曜日を 1 つ以上選んでください）。"
+        case .noUpcomingOccurrence:
+            return "この設定では、これから先の予定がありません。日付や終了日を確認してください。"
         case .nothingRecognized:
             return "時間が聞き取れませんでした。「点滴確認、30分後」のように話してください。"
         }

@@ -69,6 +69,8 @@ struct AppState: Codable, Equatable, Sendable {
     var settingsUpdatedAt: Date = .distantPast
     var isPro: Bool = false
     var isProUpdatedAt: Date = .distantPast
+    /// 繰り返し予定（有料版）
+    var schedules: [Schedule] = []
 }
 
 extension AppState {
@@ -82,6 +84,7 @@ extension AppState {
         settingsUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .settingsUpdatedAt) ?? d.settingsUpdatedAt
         isPro = try c.decodeIfPresent(Bool.self, forKey: .isPro) ?? d.isPro
         isProUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .isProUpdatedAt) ?? d.isProUpdatedAt
+        schedules = try c.decodeIfPresent([Schedule].self, forKey: .schedules) ?? d.schedules
     }
 
     /// もう一方の端末から届いたデータを取り込む。
@@ -94,6 +97,17 @@ extension AppState {
             byID[task.id] = task
         }
         tasks = byID.values.sorted {
+            if $0.createdAt != $1.createdAt { return $0.createdAt < $1.createdAt }
+            return $0.id.uuidString < $1.id.uuidString
+        }
+
+        var schedulesByID: [UUID: Schedule] = [:]
+        for schedule in schedules { schedulesByID[schedule.id] = schedule }
+        for schedule in other.schedules {
+            if let mine = schedulesByID[schedule.id], mine.updatedAt >= schedule.updatedAt { continue }
+            schedulesByID[schedule.id] = schedule
+        }
+        schedules = schedulesByID.values.sorted {
             if $0.createdAt != $1.createdAt { return $0.createdAt < $1.createdAt }
             return $0.id.uuidString < $1.id.uuidString
         }

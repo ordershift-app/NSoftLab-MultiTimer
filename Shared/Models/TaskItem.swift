@@ -34,6 +34,8 @@ struct TaskItem: Identifiable, Codable, Hashable, Sendable {
     var completedAt: Date?
     var snoozeCount: Int
     var origin: DeviceKind
+    /// 繰り返し予定から自動で作られたタスクなら、その予定の ID
+    var scheduleID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -51,6 +53,7 @@ struct TaskItem: Identifiable, Codable, Hashable, Sendable {
         self.completedAt = nil
         self.snoozeCount = 0
         self.origin = origin
+        self.scheduleID = nil
     }
 
     var isActive: Bool { status == .active }

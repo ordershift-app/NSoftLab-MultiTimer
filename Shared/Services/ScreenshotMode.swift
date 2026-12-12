@@ -61,6 +61,21 @@ enum ScreenshotMode {
             done("カップ麺", hoursAgo: 26),
             done("授乳確認", hoursAgo: 30, snoozes: 2),
         ]
+        // 繰り返し予定の見本：毎週金曜の物品請求、毎月第2金曜の勉強会
+        let calendar = Calendar.current
+        func at(_ daysFromNow: Int, _ hour: Int, _ minute: Int) -> Date {
+            let day = calendar.date(byAdding: .day, value: daysFromNow, to: now) ?? now
+            return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+        }
+        var supply = Schedule(title: "物品請求", start: at(0, 10, 0), rule: .weekly(weekdays: [6]), createdAt: now)
+        supply.generatedUntil = now
+        var study = Schedule(title: "勉強会", start: at(0, 17, 30), rule: .monthlyWeekday(ordinal: 2, weekday: 6), createdAt: now)
+        study.generatedUntil = now
+        state.schedules = [supply, study]
+        if screen == "calendar" || screen == "scheduleAdd" {
+            state.isPro = true
+        }
+
         // 見た目の切り替え：-screenshotTheme pink / -screenshotAppearance dark
         let defaults = UserDefaults.standard
         if let raw = defaults.string(forKey: "screenshotTheme"), let theme = ThemeColor(rawValue: raw) {
