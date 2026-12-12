@@ -32,6 +32,28 @@ struct PhoneSettingsView: View {
                 }
 
                 Section {
+                    // テーマカラー：色の丸を並べてタップで選ぶ
+                    HStack(spacing: 0) {
+                        ForEach(ThemeColor.allCases) { theme in
+                            ThemeSwatch(theme: theme, selected: store.state.settings.themeColor == theme) {
+                                settingBinding(\.themeColor).wrappedValue = theme
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding(.vertical, 4)
+
+                    Picker("画面の明るさ", selection: settingBinding(\.appearance)) {
+                        ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("見た目")
+                } footer: {
+                    Text("テーマカラーはボタンや残り時間の色です。Apple Watch にも反映されます（Watch の画面は常に黒）。")
+                }
+
+                Section {
                     Picker("いまの勤務", selection: settingBinding(\.currentMode)) {
                         Text("指定なし").tag(WorkMode?.none)
                         ForEach(WorkMode.allCases) { Text($0.label).tag(Optional($0)) }
@@ -63,7 +85,7 @@ struct PhoneSettingsView: View {
                         .font(.footnote)
                     Text("患者さんのお名前など、個人が分かる言葉はタスク名に入れないでください。")
                         .font(.footnote)
-                        .foregroundStyle(Theme.snooze)
+                        .foregroundStyle(Theme.caution)
                 }
 
                 Section {
@@ -73,5 +95,38 @@ struct PhoneSettingsView: View {
             .themedListBackground()
             .navigationTitle("設定")
         }
+    }
+}
+
+/// テーマカラーの見本（丸）と名前
+private struct ThemeSwatch: View {
+    let theme: ThemeColor
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack {
+                    Circle()
+                        .fill(theme.color)
+                        .frame(width: 34, height: 34)
+                    Circle()
+                        .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
+                        .frame(width: 34, height: 34)
+                    if selected {
+                        Image(systemName: "checkmark")
+                            .font(.footnote.bold())
+                            .foregroundStyle(theme.onColor)
+                    }
+                }
+                Text(theme.label)
+                    .font(.caption2)
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("テーマカラー \(theme.label)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

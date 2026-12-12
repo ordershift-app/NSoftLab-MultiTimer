@@ -61,6 +61,14 @@ enum ScreenshotMode {
             done("カップ麺", hoursAgo: 26),
             done("授乳確認", hoursAgo: 30, snoozes: 2),
         ]
+        // 見た目の切り替え：-screenshotTheme pink / -screenshotAppearance dark
+        let defaults = UserDefaults.standard
+        if let raw = defaults.string(forKey: "screenshotTheme"), let theme = ThemeColor(rawValue: raw) {
+            state.settings.themeColor = theme
+        }
+        if let raw = defaults.string(forKey: "screenshotAppearance"), let mode = AppearanceMode(rawValue: raw) {
+            state.settings.appearance = mode
+        }
         return state
     }
 }

@@ -69,7 +69,6 @@ struct PhoneTasksView: View {
                     Section {
                         ForEach(overdue) { task in
                             row(task, now: now)
-                                .listRowBackground(Theme.overdueBackground)
                         }
                     } header: {
                         Text("未完了（時間を過ぎています）")
@@ -104,13 +103,13 @@ struct PhoneTasksView: View {
             } label: {
                 Label("完了", systemImage: "checkmark")
             }
-            .tint(Theme.accent)
+            .tint(Theme.swipePrimary)
             Button {
                 store.snooze(task.id)
             } label: {
                 Label("あとで", systemImage: "bell")
             }
-            .tint(Theme.snooze)
+            .tint(Theme.swipeSecondary)
         }
         .swipeActions(edge: .leading) {
             Button(role: .destructive) {
@@ -156,7 +155,7 @@ struct PhoneTaskRow: View {
             } else {
                 Text(task.dueDate, style: .timer)
                     .font(.title3.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(.tint)
                     .multilineTextAlignment(.trailing)
             }
         }
@@ -185,7 +184,7 @@ struct PhoneTaskDetailView: View {
                     } else {
                         Text(task.dueDate, style: .timer)
                             .font(.largeTitle.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(.tint)
                     }
                 }
                 if task.isActive {
@@ -194,10 +193,11 @@ struct PhoneTaskDetailView: View {
                         dismiss()
                     } label: {
                         Label("完了", systemImage: "checkmark")
+                            .font(.headline)
+                            .foregroundStyle(store.state.settings.themeColor.onColor)
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
                     .controlSize(.large)
 
                     Button {

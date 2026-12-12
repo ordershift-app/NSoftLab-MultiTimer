@@ -87,7 +87,7 @@ struct PhoneFavoritesView: View {
         HStack {
             if selecting {
                 Image(systemName: selection.contains(favorite.id) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(.tint)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(favorite.title)
@@ -104,7 +104,7 @@ struct PhoneFavoritesView: View {
             if !selecting {
                 Image(systemName: "play.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(.tint)
             }
         }
         .contentShape(Rectangle())
@@ -121,7 +121,7 @@ struct PhoneFavoritesView: View {
         }
         .swipeActions(edge: .leading) {
             Button("編集") { editing = favorite }
-                .tint(Theme.accent)
+                .tint(Theme.swipeSecondary)
         }
     }
 

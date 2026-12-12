@@ -3,37 +3,69 @@ import SwiftUI
 import UIKit
 #endif
 
-/// アプリ全体の配色。色はここだけで決め、画面側では `Theme.xxx` を使う。
+/// アプリ全体の配色。
 ///
-/// 考え方：夜勤の暗い病棟でもまぶしすぎない、落ち着いた深い青緑（ティール）を基調にする。
-/// 「時間を過ぎた・まだ終わっていない」ものだけを温かいコーラルで目立たせ、
-/// それ以外の色は増やさない（色が多いと、本当に見てほしいものが埋もれるため）。
+/// 考え方：白（Watch は黒）の下地に文字は黒（白）、色は 1 色だけ。
+/// ボタン・残り時間などの「テーマカラー」はユーザーが設定で選ぶ（標準はモノクロ）。
+/// テーマカラーはルートの `.tint(...)` で全画面に配り、画面側では `.tint` / `.foregroundStyle(.tint)` で使う。
+/// テーマカラーとは別に、「時間を過ぎた・未完了」だけは赤で必ず目立たせる。
 enum Theme {
-    /// 基調色：ボタン・選択中のタブ・残り時間・完了
-    static let accent = Color(light: 0x0B7A75, dark: 0x3FD0C4)
-    /// 時間を過ぎた・未完了
-    static let overdue = Color(light: 0xD8473B, dark: 0xFF7B69)
-    /// 未完了の行の下地（コーラルをごく薄く）
-    static let overdueBackground = Color(light: 0xFDECEA, dark: 0x3A1E1B)
-    /// あとで通知・注意
-    static let snooze = Color(light: 0xB46A00, dark: 0xFFB54C)
-    /// 完了済み
-    static let done = accent
-    /// iPhone の画面の下地（ほんのり青緑がかった白）
-    static let background = Color(light: 0xF2F6F5, dark: 0x000000)
-    /// カード（一覧の行）の下地
-    static let card = Color(light: 0xFFFFFF, dark: 0x1C1C1E)
+    /// 時間を過ぎた・未完了（文字とアイコンだけに使い、塗りつぶしはしない）
+    static let overdue = Color(light: 0xD93025, dark: 0xFF6B60)
+    /// 注意書き（個人情報の注意、聞き取れなかったときなど）
+    static let caution = Color(light: 0xB25E00, dark: 0xFFA94D)
+    /// スワイプで出るボタン（完了）。テーマカラーに関係なく落ち着いた灰色
+    static let swipePrimary = Color(light: 0x3A3A3C, dark: 0x636366)
+    /// スワイプで出るボタン（あとで・編集）
+    static let swipeSecondary = Color(light: 0x8E8E93, dark: 0x48484A)
+}
+
+extension ThemeColor {
+    /// ボタンや残り時間の色
+    var color: Color {
+        switch self {
+        case .mono: return .primary
+        case .blue: return Color(light: 0x2563EB, dark: 0x60A5FA)
+        case .green: return Color(light: 0x15803D, dark: 0x4ADE80)
+        case .pink: return Color(light: 0xDB2777, dark: 0xF472B6)
+        case .orange: return Color(light: 0xEA580C, dark: 0xFB923C)
+        }
+    }
+
+    /// テーマカラーで塗ったボタンの上の文字色
+    var onColor: Color {
+        #if os(watchOS)
+        return .black
+        #else
+        switch self {
+        case .mono: return Color(uiColor: .systemBackground)
+        default: return .white
+        }
+        #endif
+    }
+}
+
+extension AppearanceMode {
+    /// nil は端末の設定に合わせる
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .light: return .light
+        case .dark: return .dark
+        case .system: return nil
+        }
+    }
 }
 
 extension View {
-    /// 一覧（List・Form）の下地を Theme の色にする
+    /// 一覧と設定を、白い下地に区切り線だけのシンプルな見た目にする（iPhone）
     func themedListBackground() -> some View {
         #if os(watchOS)
         return self
         #else
         return self
+            .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(Theme.background)
+            .background(Color(uiColor: .systemBackground))
         #endif
     }
 }

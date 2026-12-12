@@ -9,6 +9,42 @@ struct AppSettings: Codable, Equatable, Sendable {
     var snoozeMinutes: Int = 5
     /// 勤務別モード（有料版）。nil は指定なし
     var currentMode: WorkMode?
+    /// テーマカラー（ボタンや残り時間の色）
+    var themeColor: ThemeColor = .mono
+    /// 画面の明るさ（iPhone のみ。Apple Watch は常に黒）
+    var appearance: AppearanceMode = .light
+}
+
+/// ユーザーが選べるテーマカラー。標準は白黒だけのシンプルな見た目。
+enum ThemeColor: String, Codable, CaseIterable, Identifiable, Sendable {
+    case mono, blue, green, pink, orange
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .mono: return "モノクロ"
+        case .blue: return "ブルー"
+        case .green: return "グリーン"
+        case .pink: return "ピンク"
+        case .orange: return "オレンジ"
+        }
+    }
+}
+
+/// iPhone の画面の明るさ
+enum AppearanceMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case light, dark, system
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .light: return "白"
+        case .dark: return "黒"
+        case .system: return "端末に合わせる"
+        }
+    }
 }
 
 extension AppSettings {
@@ -19,6 +55,8 @@ extension AppSettings {
         renotifyCount = try c.decodeIfPresent(Int.self, forKey: .renotifyCount) ?? d.renotifyCount
         snoozeMinutes = try c.decodeIfPresent(Int.self, forKey: .snoozeMinutes) ?? d.snoozeMinutes
         currentMode = try c.decodeIfPresent(WorkMode.self, forKey: .currentMode)
+        themeColor = try c.decodeIfPresent(ThemeColor.self, forKey: .themeColor) ?? d.themeColor
+        appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
     }
 }
 

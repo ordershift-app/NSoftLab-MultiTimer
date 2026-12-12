@@ -58,7 +58,7 @@ private struct HistoryRow: View {
     var body: some View {
         HStack {
             Image(systemName: task.status == .completed ? "checkmark.circle.fill" : "xmark.circle")
-                .foregroundStyle(task.status == .completed ? Theme.done : Color.secondary)
+                .foregroundStyle(task.status == .completed ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title)
                 if task.snoozeCount > 0 {

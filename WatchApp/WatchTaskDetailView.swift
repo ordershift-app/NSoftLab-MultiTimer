@@ -25,7 +25,7 @@ struct WatchTaskDetailView: View {
                         } else {
                             Text(task.dueDate, style: .timer)
                                 .font(.title2.monospacedDigit().weight(.semibold))
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(.tint)
                             Text("\(DurationFormatter.clock(task.dueDate)) まで")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
@@ -42,7 +42,6 @@ struct WatchTaskDetailView: View {
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)
-                            .tint(Theme.accent)
 
                             Button {
                                 store.snooze(taskID)

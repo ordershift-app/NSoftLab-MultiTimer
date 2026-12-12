@@ -45,6 +45,27 @@ final class TaskStoreTests: XCTestCase {
 
     // MARK: 同時タイマー登録
 
+    func testOldSettingsGetDefaultLook() throws {
+        // テーマカラーを追加する前に保存されたデータでも読めて、白・モノクロになる
+        let json = #"{"renotifyIntervalMinutes":10,"renotifyCount":2,"snoozeMinutes":5}"#
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(settings.renotifyIntervalMinutes, 10)
+        XCTAssertEqual(settings.themeColor, .mono)
+        XCTAssertEqual(settings.appearance, .light)
+    }
+
+    func testThemeChoiceIsSavedAndSynced() {
+        let store = makeStore()
+        var settings = store.state.settings
+        settings.themeColor = .pink
+        settings.appearance = .dark
+        store.updateSettings(settings)
+        XCTAssertEqual(store.state.settings.themeColor, .pink)
+        XCTAssertEqual(store.state.settings.appearance, .dark)
+        XCTAssertEqual(storage.stored?.settings.themeColor, .pink)
+        XCTAssertEqual(sync.sent.last?.settings.themeColor, .pink)
+    }
+
     func testFreePlanAllowsThreeActiveTasks() throws {
         let store = makeStore()
         for i in 1...3 {

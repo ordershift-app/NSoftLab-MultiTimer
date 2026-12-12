@@ -77,7 +77,7 @@ struct PhoneAddTaskView: View {
                         Section("認識結果") {
                             if parsed.isEmpty {
                                 Text(TaskError.nothingRecognized.localizedDescription)
-                                    .foregroundStyle(Theme.snooze)
+                                    .foregroundStyle(Theme.caution)
                             } else {
                                 ForEach(parsed.indices, id: \.self) { i in
                                     LabeledContent(parsed[i].title, value: parsed[i].specText)

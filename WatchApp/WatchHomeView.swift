@@ -69,7 +69,7 @@ struct WatchHomeView: View {
             VStack(spacing: 8) {
                 Image(systemName: "checkmark.circle")
                     .font(.title)
-                    .foregroundStyle(Theme.done)
+                    .foregroundStyle(.tint)
                 Text("タスクはありません")
                     .font(.headline)
                 Text("下のマイクかお気に入りから登録できます")
@@ -84,17 +84,13 @@ struct WatchHomeView: View {
                         NavigationLink(value: WatchRoute.task(task.id)) {
                             WatchTaskRow(task: task, now: now)
                         }
-                        .listRowBackground(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(task.isOverdue(at: now) ? Theme.overdueBackground : Theme.card)
-                        )
                         .swipeActions(edge: .trailing) {
                             Button {
                                 store.complete(task.id)
                             } label: {
                                 Label("完了", systemImage: "checkmark")
                             }
-                            .tint(Theme.accent)
+                            .tint(Theme.swipePrimary)
                         }
                     }
                 } footer: {
@@ -141,7 +137,7 @@ struct WatchTaskRow: View {
             } else {
                 Text(task.dueDate, style: .timer)
                     .font(.title3.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(.tint)
                     .multilineTextAlignment(.trailing)
             }
         }
