@@ -156,7 +156,7 @@ struct PhoneScheduleEditView: View {
 }
 
 /// 曜日を複数選ぶ（日〜土の丸）
-private struct WeekdayPicker: View {
+struct WeekdayPicker: View {
     @EnvironmentObject private var store: TaskStore
     @Binding var selection: Set<Int>
 

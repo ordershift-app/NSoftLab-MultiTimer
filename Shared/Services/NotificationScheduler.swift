@@ -2,7 +2,8 @@ import Foundation
 import UserNotifications
 
 protocol TaskNotifying: AnyObject {
-    func reschedule(tasks: [TaskItem], settings: AppSettings)
+    /// 予約している通知をすべて入れ替える
+    func reschedule(_ plan: [PlannedNotification], snoozeMinutes: Int, activeTaskIDs: Set<UUID>)
 }
 
 enum NotificationKeys {
@@ -10,14 +11,12 @@ enum NotificationKeys {
     static let completeAction = "TASK_COMPLETE"
     static let snoozeAction = "TASK_SNOOZE"
     static let taskID = "taskID"
+    static let kind = "kind"
 }
 
 /// 予定時刻の通知と、完了するまでの自動再通知を登録する。
 /// 変更のたびに全部消して登録し直す（数が少ないので単純さを優先）。
 final class NotificationScheduler: TaskNotifying {
-    /// iOS / watchOS が保持できる予約通知は 64 件まで。少し余裕を持たせる。
-    static let maxPending = 60
-
     private let center = UNUserNotificationCenter.current()
     private var registeredSnoozeMinutes: Int?
 
@@ -47,47 +46,36 @@ final class NotificationScheduler: TaskNotifying {
         center.setNotificationCategories([category])
     }
 
-    func reschedule(tasks: [TaskItem], settings: AppSettings) {
-        registerCategories(snoozeMinutes: settings.snoozeMinutes)
+    func reschedule(_ plan: [PlannedNotification], snoozeMinutes: Int, activeTaskIDs: Set<UUID>) {
+        registerCategories(snoozeMinutes: snoozeMinutes)
         center.removeAllPendingNotificationRequests()
 
         let now = Date()
-        let interval = Double(max(1, settings.renotifyIntervalMinutes) * 60)
-        let repeats = max(0, settings.renotifyCount)
-        var planned: [(fireDate: Date, request: UNNotificationRequest)] = []
-
-        for task in tasks where task.isActive {
-            for k in 0...repeats {
-                let fireDate = task.dueDate.addingTimeInterval(Double(k) * interval)
-                guard fireDate > now else { continue }
-
-                let content = UNMutableNotificationContent()
-                content.title = task.title
-                content.body = k == 0 ? "時間です" : "まだ完了していません（再通知 \(k)回目）"
-                content.sound = .default
+        for item in plan where item.fireDate > now {
+            let content = UNMutableNotificationContent()
+            content.title = item.title
+            content.body = item.body
+            content.sound = .default
+            var info: [String: String] = [NotificationKeys.kind: item.kind.rawValue]
+            if let taskID = item.taskID {
+                // 「完了」「あとで通知」ボタンはタスクの通知にだけつける
                 content.categoryIdentifier = NotificationKeys.category
-                content.threadIdentifier = task.id.uuidString
-                content.userInfo = [NotificationKeys.taskID: task.id.uuidString]
-
-                let trigger = UNTimeIntervalNotificationTrigger(
-                    timeInterval: max(1, fireDate.timeIntervalSince(now)),
-                    repeats: false
-                )
-                let request = UNNotificationRequest(
-                    identifier: "\(task.id.uuidString)-\(k)",
-                    content: content,
-                    trigger: trigger
-                )
-                planned.append((fireDate, request))
+                content.threadIdentifier = taskID.uuidString
+                info[NotificationKeys.taskID] = taskID.uuidString
+            } else {
+                content.threadIdentifier = item.kind.rawValue
             }
-        }
+            content.userInfo = info
 
-        for item in planned.sorted(by: { $0.fireDate < $1.fireDate }).prefix(Self.maxPending) {
-            center.add(item.request) { _ in }
+            let trigger = UNTimeIntervalNotificationTrigger(
+                timeInterval: max(1, item.fireDate.timeIntervalSince(now)),
+                repeats: false
+            )
+            center.add(UNNotificationRequest(identifier: item.id, content: content, trigger: trigger)) { _ in }
         }
 
         // 完了・取り消し済みのタスクの通知は通知センターからも消す
-        let activeIDs = Set(tasks.map { $0.id.uuidString })
+        let activeIDs = Set(activeTaskIDs.map(\.uuidString))
         center.getDeliveredNotifications { [center] delivered in
             let stale = delivered
                 .filter {
@@ -121,6 +109,15 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let info = response.notification.request.content.userInfo
+        if let kind = info[NotificationKeys.kind] as? String, kind != PlannedNotification.Kind.task.rawValue {
+            // まとめの通知：朝は今日の一覧、一時停止明けは未完了の一覧を開く
+            let route: AppRoute = kind == PlannedNotification.Kind.morningSummary.rawValue ? .today : .active
+            Task { @MainActor [weak self] in
+                self?.store?.route = route
+                completionHandler()
+            }
+            return
+        }
         guard let idString = info[NotificationKeys.taskID] as? String,
               let id = UUID(uuidString: idString) else {
             completionHandler()

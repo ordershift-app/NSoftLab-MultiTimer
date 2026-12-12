@@ -75,6 +75,25 @@ enum ScreenshotMode {
         if screen == "calendar" || screen == "scheduleAdd" {
             state.isPro = true
         }
+        state.templates = [
+            TaskTemplate(name: "日勤開始", items: [
+                TemplateItem(title: "業務確認", timing: .after(0)),
+                TemplateItem(title: "巡回", timing: .after(30 * 60)),
+                TemplateItem(title: "物品確認", timing: .after(60 * 60)),
+                TemplateItem(title: "記録確認", timing: .after(120 * 60)),
+                TemplateItem(title: "申し送り準備", timing: .at(hour: 16, minute: 0)),
+            ]),
+            TaskTemplate(name: "外出準備", items: [
+                TemplateItem(title: "洗濯物の取り込み", timing: .after(0)),
+                TemplateItem(title: "持ち物確認", timing: .after(10 * 60)),
+                TemplateItem(title: "戸締まり確認", timing: .after(15 * 60)),
+            ]),
+        ]
+        if screen == "paused" {
+            // 一時停止中の表示
+            state.pauseUntil = now.addingTimeInterval(25 * 60)
+            state.pauseOrigin = .current
+        }
 
         // 見た目の切り替え：-screenshotTheme pink / -screenshotAppearance dark
         let defaults = UserDefaults.standard

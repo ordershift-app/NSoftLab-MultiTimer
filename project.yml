@@ -39,6 +39,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.nsoftlab.multitimer
             CFBundleURLSchemes: [multitimer]
+        NSCalendarsFullAccessUsageDescription: タスクとカレンダーの予定を連携するために使います。予定の名前と日時だけを読み書きし、外部には送りません。
+        NSSiriUsageDescription: 話しかけてタスクを登録するために使います。
     entitlements:
       path: iPhoneApp/MultiTimer.entitlements
       properties:

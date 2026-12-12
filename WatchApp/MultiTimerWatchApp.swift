@@ -14,6 +14,10 @@ struct MultiTimerWatchApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { store.refresh() }
                 }
+                .onOpenURL { url in
+                    // 文字盤のコンプリケーションから
+                    store.route = AppRoute(url: url)
+                }
         }
     }
 }

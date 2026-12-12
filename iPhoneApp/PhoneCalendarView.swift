@@ -230,7 +230,7 @@ private struct CalendarItemRow: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.tint)
                     .accessibilityLabel("完了")
-            case .cancelled:
+            case .cancelled, .removed:
                 Text("取り消し")
                     .font(.caption)
                     .foregroundStyle(.secondary)

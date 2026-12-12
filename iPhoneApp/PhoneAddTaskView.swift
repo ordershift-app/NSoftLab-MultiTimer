@@ -25,6 +25,10 @@ struct PhoneAddTaskView: View {
 
     private var parsed: [ParsedTask] { VoiceParser.parse(voiceText) }
 
+    init(initialMode: Mode = .duration) {
+        _mode = State(initialValue: initialMode)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -80,7 +84,7 @@ struct PhoneAddTaskView: View {
                                     .foregroundStyle(Theme.caution)
                             } else {
                                 ForEach(parsed.indices, id: \.self) { i in
-                                    LabeledContent(parsed[i].title, value: parsed[i].specText)
+                                    ParsedTaskRow(task: parsed[i])
                                 }
                             }
                         }
@@ -95,6 +99,12 @@ struct PhoneAddTaskView: View {
                 }
             }
             .themedListBackground()
+            .task {
+                // 画面写真用：日時つきの音声登録の見本
+                if ScreenshotMode.screen == "voiceAdd", voiceText.isEmpty {
+                    voiceText = "点滴確認、30分後、明日の午前10時に歯医者、来週の月曜日、9時に打ち合わせ"
+                }
+            }
             .navigationTitle("タスクを登録")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -102,7 +112,7 @@ struct PhoneAddTaskView: View {
                     Button("やめる") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("登録") { register() }
+                    Button(mode == .voice && parsed.contains(where: \.needsConfirmation) ? "この内容で登録" : "登録") { register() }
                         .disabled(mode == .voice && parsed.isEmpty)
                 }
             }

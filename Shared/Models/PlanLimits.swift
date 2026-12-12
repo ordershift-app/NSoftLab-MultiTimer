@@ -20,6 +20,19 @@ struct PlanLimits: Equatable, Sendable {
     var allowsBulkAndRepeat: Bool { isPro }
     /// iPhone の広告（Apple Watch は常に広告なし）
     var showsPhoneAds: Bool { !isPro }
+    /// テンプレートの一括登録。無料版でも使える（同時登録の件数上限の中で）
+    var allowsTemplates: Bool { true }
+    /// カレンダーの手動の取り込み・書き出し
+    var allowsManualCalendarSync: Bool { true }
+    /// カレンダーの自動の取り込み・書き出し（双方向の自動同期）
+    var allowsCalendarAutoSync: Bool { isPro }
+
+    // 無料版・有料版に関係ない決まり
+
+    /// 直前の操作を取り消せる時間（秒）。暫定 10 秒
+    static let undoWindow: TimeInterval = 10
+    /// 通知の一時停止の最長（分）。無期限の停止はしない
+    static let maxPauseMinutes = 12 * 60
 }
 
 enum TaskError: LocalizedError, Equatable {
@@ -31,6 +44,11 @@ enum TaskError: LocalizedError, Equatable {
     case nothingRecognized
     case invalidRepeat
     case noUpcomingOccurrence
+    /// テンプレートを登録すると上限を超える（needed 件のうち available 件しか空きがない）
+    case templateOverLimit(needed: Int, available: Int, max: Int)
+    /// 同じテンプレートを少し前に登録したばかり
+    case templateRecentlyStarted
+    case emptyTemplate
 
     var errorDescription: String? {
         switch self {
@@ -44,6 +62,12 @@ enum TaskError: LocalizedError, Equatable {
             return "過ぎた時刻は登録できません。"
         case .invalidDuration:
             return "時間を指定してください。"
+        case .templateOverLimit(let needed, let available, let max):
+            return "このテンプレートは\(needed)件あります。無料版で同時に動かせるのは\(max)件までで、いまの空きは\(available)件です。一部だけ登録することはしていません。完了してから、もう一度お試しください。"
+        case .templateRecentlyStarted:
+            return "このテンプレートは少し前に登録したばかりです。もう一度登録しますか？"
+        case .emptyTemplate:
+            return "テンプレートにタスクがありません。"
         case .invalidRepeat:
             return "繰り返しの設定を確認してください（毎週なら曜日を 1 つ以上選んでください）。"
         case .noUpcomingOccurrence:

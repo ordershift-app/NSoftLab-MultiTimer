@@ -13,7 +13,18 @@ struct MultiTimerApp: App {
                 .environment(\.locale, Locale(identifier: "ja_JP"))
                 .preferredColorScheme(store.state.settings.appearance.colorScheme)
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { store.refresh() }
+                    if phase == .active {
+                        store.refresh()
+                        CalendarService.shared.autoSyncIfEnabled()
+                    }
+                }
+                .onOpenURL { url in
+                    store.route = AppRoute(url: url)
+                }
+                .task {
+                    if !ScreenshotMode.isActive && !AppEnvironment.isRunningTests {
+                        CalendarService.shared.startAutoSync(store: store)
+                    }
                 }
         }
     }
@@ -44,6 +55,19 @@ struct PhoneRootView: View {
             }
             if store.limits.showsPhoneAds {
                 AdBannerPlaceholder()
+            }
+        }
+        .onChange(of: store.route) { _, route in
+            // 通知・ショートカットから開いたとき
+            switch route {
+            case .voice, .active, .today:
+                tab = 0
+                if route != .voice { store.route = nil }
+            case .templates:
+                tab = 2
+                store.route = nil
+            case nil:
+                break
             }
         }
     }

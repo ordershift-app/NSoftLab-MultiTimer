@@ -35,7 +35,7 @@ extension TaskStore {
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
 
-        var items = state.tasks
+        var items = state.tasks.filter { $0.status != .removed }
             .filter { $0.dueDate >= start && $0.dueDate < end }
             .map { CalendarItem(date: $0.dueDate, title: $0.title, kind: .task($0)) }
 

@@ -4,6 +4,8 @@ enum WatchRoute: Hashable {
     case task(UUID)
     case voice
     case favorites
+    case templates
+    case pause
 }
 
 /// ホーム画面：タスクの一覧と残り時間、未完了の件数
@@ -22,6 +24,8 @@ struct WatchHomeView: View {
                 case .task(let id): WatchTaskDetailView(taskID: id)
                 case .voice: WatchVoiceAddView()
                 case .favorites: WatchFavoritesView()
+                case .templates: WatchTemplatesView()
+                case .pause: WatchPauseView()
                 }
             }
             .toolbar {
@@ -51,6 +55,8 @@ struct WatchHomeView: View {
                 path = [.voice]
             case "favorites":
                 path = [.favorites]
+            case "templates":
+                path = [.templates]
             default:
                 break
             }
@@ -60,25 +66,49 @@ struct WatchHomeView: View {
             path = [.task(id)]
             store.focusedTaskID = nil
         }
+        .onChange(of: store.route) { _, route in
+            guard let route else { return }
+            open(route)
+        }
+        .onAppear {
+            if let route = store.route { open(route) }
+        }
+    }
+
+    /// 文字盤・通知から開いたとき
+    private func open(_ route: AppRoute) {
+        switch route {
+        case .voice: path = [.voice]
+        case .active, .today: path = []
+        case .templates: path = [.templates]
+        }
+        store.route = nil
     }
 
     @ViewBuilder
     private func content(now: Date) -> some View {
         let tasks = store.activeTasks
-        if tasks.isEmpty {
-            VStack(spacing: 8) {
-                Image(systemName: "checkmark.circle")
-                    .font(.title)
-                    .foregroundStyle(.tint)
-                Text("タスクはありません")
-                    .font(.headline)
-                Text("下のマイクかお気に入りから登録できます")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+        List {
+            if store.isPaused(at: now), let until = store.state.pauseUntil {
+                Section {
+                    WatchPauseBanner(until: until, activeCount: tasks.count)
+                }
             }
-        } else {
-            List {
+            if tasks.isEmpty {
+                VStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle")
+                        .font(.title)
+                        .foregroundStyle(.tint)
+                    Text("未完了なし")
+                        .font(.headline)
+                    Text("上のマイクかお気に入りから登録できます")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+            } else {
                 Section {
                     ForEach(tasks) { task in
                         NavigationLink(value: WatchRoute.task(task.id)) {
@@ -104,6 +134,67 @@ struct WatchHomeView: View {
                     .font(.footnote)
                 }
             }
+
+            Section {
+                NavigationLink(value: WatchRoute.templates) {
+                    Label("テンプレート", systemImage: "square.stack")
+                }
+                if !store.isPaused(at: now) {
+                    NavigationLink(value: WatchRoute.pause) {
+                        Label("通知を一時停止", systemImage: "bell.slash")
+                    }
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let undo = store.currentUndo(at: now) {
+                UndoBar(message: undo.message) { store.undo() }
+            }
+        }
+    }
+}
+
+/// 直前の操作を取り消すバー（10 秒だけ出る）
+struct UndoBar: View {
+    let message: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(message)
+                .font(.caption2)
+                .lineLimit(1)
+            Spacer(minLength: 2)
+            Button("取り消す", action: action)
+                .font(.caption2.bold())
+                .buttonStyle(.borderedProminent)
+                .foregroundStyle(.black)
+                .fixedSize()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(.thinMaterial, in: Capsule())
+    }
+}
+
+/// 一時停止中の表示：再開の時刻・残り時間・未完了の件数・今すぐ再開
+struct WatchPauseBanner: View {
+    @EnvironmentObject private var store: TaskStore
+    let until: Date
+    let activeCount: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("通知を一時停止中", systemImage: "bell.slash.fill")
+                .font(.headline)
+                .foregroundStyle(Theme.caution)
+            Text("\(DurationFormatter.clock(until)) に再開（あと \(Text(until, style: .timer))）")
+                .font(.caption2)
+            Text("未完了 \(activeCount)件")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Button("今すぐ再開") { store.resumeNotifications() }
+                .font(.caption.bold())
         }
     }
 }

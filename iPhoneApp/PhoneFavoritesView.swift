@@ -18,6 +18,13 @@ struct PhoneFavoritesView: View {
                     }
                 }
                 Section {
+                    NavigationLink {
+                        PhoneTemplatesView()
+                    } label: {
+                        Label("テンプレート（まとめて登録）", systemImage: "square.stack")
+                    }
+                }
+                Section {
                     ForEach(store.visibleFavorites) { favorite in
                         row(favorite)
                     }

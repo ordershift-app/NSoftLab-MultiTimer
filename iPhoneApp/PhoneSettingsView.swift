@@ -77,11 +77,58 @@ struct PhoneSettingsView: View {
                 } header: {
                     Text("通知")
                 } footer: {
-                    Text("完了するまで、間隔をあけて自動で知らせ直します。")
+                    Text("完了するまで、間隔をあけて自動で知らせ直します。一時的に止めたいときは「タスク」画面の左上のベルから止められます（最長12時間）。")
+                }
+
+                Section {
+                    Toggle("朝の予定まとめ", isOn: settingBinding(\.morningSummaryEnabled))
+                    if store.state.settings.morningSummaryEnabled {
+                        DatePicker("時刻", selection: Binding(
+                            get: {
+                                Calendar.current.date(bySettingHour: store.state.settings.morningSummaryHour,
+                                                      minute: store.state.settings.morningSummaryMinute,
+                                                      second: 0, of: Date()) ?? Date()
+                            },
+                            set: { date in
+                                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+                                var settings = store.state.settings
+                                settings.morningSummaryHour = c.hour ?? 7
+                                settings.morningSummaryMinute = c.minute ?? 0
+                                store.updateSettings(settings)
+                            }
+                        ), displayedComponents: .hourAndMinute)
+                        WeekdayPicker(selection: Binding(
+                            get: { Set(store.state.settings.morningSummaryWeekdays) },
+                            set: { settingBinding(\.morningSummaryWeekdays).wrappedValue = $0.sorted() }
+                        ))
+                    }
+                } header: {
+                    Text("朝のまとめ")
+                } footer: {
+                    Text("「本日の予定は5件です。期限を過ぎた未完了タスクが2件あります。」のようにお知らせし、タップで今日の一覧を開きます。件数はアプリを最後に開いた時点のものです（アプリを開くたびに最新にします）。")
+                }
+
+                Section {
+                    Toggle("文字盤でタスク名を隠す", isOn: settingBinding(\.hideTaskNamesOnWatchFace))
+                } header: {
+                    Text("Apple Watch の文字盤")
+                } footer: {
+                    Text("オンにすると、文字盤には「次のタスク」とだけ表示します。人に見られる場所で使うときに。")
+                }
+
+                Section {
+                    NavigationLink {
+                        PhoneCalendarSyncView()
+                    } label: {
+                        LabeledContent("カレンダー連携", value: store.state.settings.calendarExportMode == .off
+                                       && store.state.settings.calendarImportCalendarIDs.isEmpty ? "オフ" : "オン")
+                    }
+                } footer: {
+                    Text("iPhone のカレンダー（iCloud・Google など、iPhone に追加したアカウントを含む）と予定をやりとりします。")
                 }
 
                 Section("プライバシー") {
-                    Text("登録した内容は、この iPhone と、ペアリングした Apple Watch の中だけに保存されます。外部のサーバーには送りません。")
+                    Text("登録した内容は、この iPhone と、ペアリングした Apple Watch の中だけに保存されます。外部のサーバーには送りません。カレンダー連携をオンにした場合だけ、選んだカレンダーと予定の名前・日時をやりとりします。カレンダーの情報を広告に使うことはありません。")
                         .font(.footnote)
                     Text("患者さんのお名前など、個人が分かる言葉はタスク名に入れないでください。")
                         .font(.footnote)

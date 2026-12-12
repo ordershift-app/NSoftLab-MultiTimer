@@ -21,6 +21,9 @@ enum TaskStatus: String, Codable, Sendable {
     case completed
     /// 取り消し
     case cancelled
+    /// 登録の取り消し（元に戻す）で消したもの。履歴にも出さない。
+    /// 同期でもう一方の端末から復活しないよう、1 日だけ印として残す
+    case removed
 }
 
 /// タイマー付きのタスク。「時間を知らせる」だけでなく「完了」まで管理する。
@@ -36,6 +39,16 @@ struct TaskItem: Identifiable, Codable, Hashable, Sendable {
     var origin: DeviceKind
     /// 繰り返し予定から自動で作られたタスクなら、その予定の ID
     var scheduleID: UUID?
+    /// テンプレート（一括登録）から作られたタスクなら、そのテンプレートの ID
+    var templateID: UUID?
+    /// 連携しているカレンダーの予定（EventKit の予定 ID と開始日時をつないだもの）
+    var calendarEventID: String?
+    /// カレンダーと最後にそろえた日時（双方向同期で無限に更新し合わないための目印）
+    var calendarSyncedAt: Date?
+    /// このタスクだけカレンダーに書き出すか（nil は設定に従う）
+    var calendarExport: Bool?
+    /// カレンダーから取り込んだタスク
+    var importedFromCalendar: Bool?
 
     init(
         id: UUID = UUID(),

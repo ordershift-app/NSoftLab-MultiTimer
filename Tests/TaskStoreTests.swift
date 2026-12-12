@@ -9,11 +9,19 @@ final class MemoryStorage: StateStorage {
 }
 
 final class RecordingNotifier: TaskNotifying {
-    var lastTasks: [TaskItem] = []
+    var lastPlan: [PlannedNotification] = []
     var callCount = 0
-    func reschedule(tasks: [TaskItem], settings: AppSettings) {
-        lastTasks = tasks
+    func reschedule(_ plan: [PlannedNotification], snoozeMinutes: Int, activeTaskIDs: Set<UUID>) {
+        lastPlan = plan
         callCount += 1
+    }
+    /// 通知を鳴らす予定のタスク名（重なりなし、予定順）
+    var lastTaskTitles: [String] {
+        var seen = Set<UUID>()
+        return lastPlan.filter { $0.kind == .task }.compactMap { item in
+            guard let id = item.taskID, seen.insert(id).inserted else { return nil }
+            return item.title
+        }
     }
 }
 
@@ -127,7 +135,7 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertTrue(store.activeTasks.isEmpty)
         XCTAssertEqual(store.historyTasks.first?.status, .completed)
         XCTAssertEqual(store.historyTasks.first?.completedAt, clock)
-        XCTAssertTrue(notifier.lastTasks.isEmpty, "完了したタスクの通知は残さない")
+        XCTAssertTrue(notifier.lastTaskTitles.isEmpty, "完了したタスクの通知は残さない")
     }
 
     func testSnoozeMovesDueDate() throws {
@@ -148,7 +156,7 @@ final class TaskStoreTests: XCTestCase {
         state.tasks = [fromOther]
         let store = makeStore(state)
         try store.addTask(title: "この端末", dueDate: clock.addingTimeInterval(60))
-        XCTAssertEqual(notifier.lastTasks.map(\.title), ["この端末"])
+        XCTAssertEqual(notifier.lastTaskTitles, ["この端末"])
     }
 
     // MARK: 有料版の機能

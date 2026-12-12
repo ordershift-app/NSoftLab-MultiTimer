@@ -8,18 +8,49 @@ private struct FocusedTask: Identifiable {
 struct PhoneTasksView: View {
     @EnvironmentObject private var store: TaskStore
     @State private var showAdd = false
+    @State private var addMode: PhoneAddTaskView.Mode = .duration
     @State private var focused: FocusedTask?
+    @State private var showCustomPause = false
 
     var body: some View {
         NavigationStack {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 list(now: context.date)
+                    .safeAreaInset(edge: .top) {
+                        if store.isPaused(at: context.date), let until = store.state.pauseUntil {
+                            PhonePauseBanner(until: until, activeCount: store.activeTasks.count)
+                        }
+                    }
+                    .safeAreaInset(edge: .bottom) {
+                        if let undo = store.currentUndo(at: context.date) {
+                            PhoneUndoBar(message: undo.message) { store.undo() }
+                        }
+                    }
             }
             .themedListBackground()
             .navigationTitle("タスク")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Section("通知を一時停止") {
+                            ForEach(PhonePauseOption.presets, id: \.self) { minutes in
+                                Button(PhonePauseOption.label(minutes)) {
+                                    store.pauseNotifications(minutes: minutes)
+                                }
+                            }
+                            Button("時間を選ぶ…") { showCustomPause = true }
+                        }
+                        if store.isPaused() {
+                            Button("今すぐ再開") { store.resumeNotifications() }
+                        }
+                    } label: {
+                        Image(systemName: store.isPaused() ? "bell.slash.fill" : "bell")
+                    }
+                    .accessibilityLabel("通知の一時停止")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        addMode = .duration
                         showAdd = true
                     } label: {
                         Image(systemName: "plus")
@@ -28,7 +59,11 @@ struct PhoneTasksView: View {
                 }
             }
             .sheet(isPresented: $showAdd) {
-                PhoneAddTaskView()
+                PhoneAddTaskView(initialMode: addMode)
+            }
+            .sheet(isPresented: $showCustomPause) {
+                PhoneCustomPauseView()
+                    .presentationDetents([.medium, .large])
             }
             .sheet(item: $focused) { item in
                 PhoneTaskDetailView(taskID: item.id)
@@ -40,6 +75,9 @@ struct PhoneTasksView: View {
             switch ScreenshotMode.screen {
             case "add":
                 showAdd = true
+            case "voiceAdd":
+                addMode = .voice
+                showAdd = true
             case "detail":
                 store.focusedTaskID = store.activeTasks.first?.id
             default:
@@ -50,6 +88,20 @@ struct PhoneTasksView: View {
             guard let id else { return }
             focused = FocusedTask(id: id)
             store.focusedTaskID = nil
+        }
+        .onAppear {
+            if store.route == .voice {
+                addMode = .voice
+                showAdd = true
+                store.route = nil
+            }
+        }
+        .onChange(of: store.route) { _, route in
+            if route == .voice {
+                addMode = .voice
+                showAdd = true
+                store.route = nil
+            }
         }
     }
 
@@ -223,6 +275,30 @@ struct PhoneTaskDetailView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
+
+                    DatePicker(
+                        "時刻を変える",
+                        selection: Binding(
+                            get: { task.dueDate },
+                            set: { try? store.changeDueDate(taskID, to: $0) }
+                        ),
+                        in: Date()...,
+                        displayedComponents: [.date, .hourAndMinute]
+                    )
+
+                    Toggle("カレンダーに書き出す", isOn: Binding(
+                        get: {
+                            task.calendarExport ?? CalendarSyncEngine.shouldExport(
+                                task, mode: store.state.settings.calendarExportMode, now: Date(), calendar: .current)
+                        },
+                        set: { store.setCalendarExport(taskID, $0) }
+                    ))
+                    .disabled(task.importedFromCalendar == true)
+                    if task.importedFromCalendar == true {
+                        Text("カレンダーから取り込んだタスクです")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             } else {
                 Text("タスクが見つかりません")
@@ -232,5 +308,108 @@ struct PhoneTaskDetailView: View {
         .padding(.horizontal)
         .padding(.top, 28)
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// 直前の操作を取り消すバー（10 秒だけ出る）
+struct PhoneUndoBar: View {
+    let message: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(message)
+                .font(.subheadline)
+            Spacer()
+            Button("取り消す", action: action)
+                .font(.subheadline.bold())
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal)
+        .padding(.bottom, 8)
+    }
+}
+
+/// 一時停止中の表示：再開の時刻・残り時間・未完了の件数・今すぐ再開
+struct PhonePauseBanner: View {
+    @EnvironmentObject private var store: TaskStore
+    let until: Date
+    let activeCount: Int
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: "bell.slash.fill")
+                .foregroundStyle(Theme.caution)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("通知を一時停止中")
+                    .font(.subheadline.bold())
+                Text("\(DurationFormatter.clock(until)) に再開（あと \(Text(until, style: .timer))）・未完了 \(activeCount)件")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("今すぐ再開") { store.resumeNotifications() }
+                .font(.caption.bold())
+                .buttonStyle(.bordered)
+        }
+        .padding(12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal)
+    }
+}
+
+/// 一時停止の選択肢
+enum PhonePauseOption {
+    static let presets = [15, 30, 60, 120]
+
+    static func label(_ minutes: Int) -> String {
+        if minutes < 60 { return "\(minutes)分" }
+        if minutes % 60 == 0 { return "\(minutes / 60)時間" }
+        return "\(minutes / 60)時間\(minutes % 60)分"
+    }
+}
+
+/// 一時停止の時間を選ぶ（最長 12 時間。無期限にはできない）
+struct PhoneCustomPauseView: View {
+    @EnvironmentObject private var store: TaskStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var hours = 0
+    @State private var minutes = 45
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 0) {
+                        Picker("時間", selection: $hours) {
+                            ForEach(0...12, id: \.self) { Text("\($0)時間").tag($0) }
+                        }
+                        .pickerStyle(.wheel)
+                        Picker("分", selection: $minutes) {
+                            ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { Text("\($0)分").tag($0) }
+                        }
+                        .pickerStyle(.wheel)
+                    }
+                    .frame(height: 140)
+                } footer: {
+                    Text("止めている間もタイマーは進み、期限切れも記録します。最長12時間です。")
+                }
+            }
+            .navigationTitle("通知を一時停止")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("やめる") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("止める") {
+                        store.pauseNotifications(minutes: max(5, hours * 60 + minutes))
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }

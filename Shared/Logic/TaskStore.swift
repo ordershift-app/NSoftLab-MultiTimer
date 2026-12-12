@@ -4,6 +4,53 @@ import Combine
 import WidgetKit
 #endif
 
+/// 文字盤・通知・ディープリンクから開く画面
+enum AppRoute: Equatable, Sendable {
+    /// 音声で登録
+    case voice
+    /// 未完了の一覧
+    case active
+    /// 今日の一覧
+    case today
+    /// テンプレートの一覧
+    case templates
+}
+
+extension AppRoute {
+    /// multitimer://voice・multitimer://active・multitimer://today・multitimer://templates
+    init?(url: URL) {
+        guard url.scheme == "multitimer" else { return nil }
+        switch url.host {
+        case "voice": self = .voice
+        case "active", "overdue": self = .active
+        case "today": self = .today
+        case "templates": self = .templates
+        default: return nil
+        }
+    }
+
+    var url: URL {
+        switch self {
+        case .voice: return URL(string: "multitimer://voice")!
+        case .active: return URL(string: "multitimer://active")!
+        case .today: return URL(string: "multitimer://today")!
+        case .templates: return URL(string: "multitimer://templates")!
+        }
+    }
+}
+
+/// 直前の操作を元に戻すための記録
+struct UndoAction: Equatable, Sendable {
+    var id = UUID()
+    /// 「完了しました」など、画面に出す言葉
+    var message: String
+    var expiresAt: Date
+    /// 操作前のタスク。nil はその操作で新しくできたタスク
+    var tasksBefore: [UUID: TaskItem?]
+    /// 操作前の設定（再通知の設定を変えたとき）
+    var settingsBefore: AppSettings?
+}
+
 /// タスク・お気に入り・設定をまとめて持ち、変更のたびに保存・通知・同期・文字盤更新を行う。
 /// iPhone と Watch の両方で同じものを使う。
 @MainActor
@@ -11,6 +58,10 @@ final class TaskStore: ObservableObject {
     @Published private(set) var state: AppState
     /// 通知をタップしたときに開くタスク
     @Published var focusedTaskID: UUID?
+    /// 文字盤・通知から開く画面
+    @Published var route: AppRoute?
+    /// 直前の操作の取り消し（PlanLimits.undoWindow 秒だけ）
+    @Published private(set) var undoAction: UndoAction?
 
     private let storage: StateStorage
     private let notifier: TaskNotifying?
@@ -32,6 +83,7 @@ final class TaskStore: ObservableObject {
         self.now = now
 
         var initial = storage.load() ?? AppState()
+        initial.pruneRemoved(now: now())
         initial.prune(now: now(), retentionDays: PlanLimits(isPro: initial.isPro).historyRetentionDays)
         self.state = initial
 
@@ -60,7 +112,7 @@ final class TaskStore: ObservableObject {
 
     /// 完了・取り消し済み（新しい順）
     var historyTasks: [TaskItem] {
-        state.tasks.filter { !$0.isActive }.sorted {
+        state.tasks.filter { !$0.isActive && $0.status != .removed }.sorted {
             ($0.completedAt ?? $0.updatedAt) > ($1.completedAt ?? $1.updatedAt)
         }
     }
@@ -86,16 +138,28 @@ final class TaskStore: ObservableObject {
     /// まとめて登録する。無料版の上限を超える場合は 1 件も登録しない。
     @discardableResult
     func addTasks(_ items: [(title: String, dueDate: Date)]) throws -> [TaskItem] {
+        try addTasks(items, templateID: nil)
+    }
+
+    private func addTasks(_ items: [(title: String, dueDate: Date)], templateID: UUID?) throws -> [TaskItem] {
         guard !items.isEmpty else { throw TaskError.nothingRecognized }
         let current = now()
         guard items.allSatisfy({ $0.dueDate > current }) else { throw TaskError.pastDate }
         if let max = limits.maxActiveTasks {
             let active = state.tasks.filter(\.isActive).count
-            guard active + items.count <= max else { throw TaskError.activeTaskLimit(max) }
+            guard active + items.count <= max else {
+                if templateID != nil {
+                    throw TaskError.templateOverLimit(needed: items.count, available: Swift.max(0, max - active), max: max)
+                }
+                throw TaskError.activeTaskLimit(max)
+            }
         }
-        let newTasks = items.map {
-            TaskItem(title: Self.normalizedTitle($0.title), dueDate: $0.dueDate, createdAt: current)
+        let newTasks = items.map { item -> TaskItem in
+            var task = TaskItem(title: Self.normalizedTitle(item.title), dueDate: item.dueDate, createdAt: current)
+            task.templateID = templateID
+            return task
         }
+        recordUndo(newTasks.count > 1 ? "\(newTasks.count)件を登録しました" : "登録しました", taskIDs: newTasks.map(\.id))
         state.tasks.append(contentsOf: newTasks)
         commit()
         return newTasks
@@ -140,9 +204,9 @@ final class TaskStore: ObservableObject {
 
     // MARK: - タスクの操作
 
-    /// ワンタップ完了
+    /// ワンタップ完了。カレンダーの予定は消さない（完了状態はアプリの中だけで持つ）
     func complete(_ id: UUID) {
-        updateActiveTask(id) { task, current in
+        updateActiveTask(id, undoMessage: "完了しました") { task, current in
             task.status = .completed
             task.completedAt = current
         }
@@ -151,26 +215,205 @@ final class TaskStore: ObservableObject {
     /// あとで通知（既定 5 分後）
     func snooze(_ id: UUID, minutes: Int? = nil) {
         let minutes = max(1, minutes ?? state.settings.snoozeMinutes)
-        updateActiveTask(id) { task, current in
+        updateActiveTask(id, undoMessage: "\(minutes)分後にしました") { task, current in
             task.dueDate = current.addingTimeInterval(Double(minutes) * 60)
             task.snoozeCount += 1
         }
     }
 
+    /// 取り消し（削除）。カレンダーの予定は消さない
     func cancel(_ id: UUID) {
-        updateActiveTask(id) { task, current in
+        updateActiveTask(id, undoMessage: "取り消しました") { task, current in
             task.status = .cancelled
             task.completedAt = current
         }
     }
 
-    private func updateActiveTask(_ id: UUID, _ change: (inout TaskItem, Date) -> Void) {
+    /// 時刻を変える
+    func changeDueDate(_ id: UUID, to date: Date) throws {
+        guard date > now() else { throw TaskError.pastDate }
+        updateActiveTask(id, undoMessage: "時刻を変えました") { task, _ in
+            task.dueDate = date
+        }
+    }
+
+    /// 名前を変える
+    func rename(_ id: UUID, to title: String) {
+        updateActiveTask(id, undoMessage: nil) { task, _ in
+            task.title = Self.normalizedTitle(title)
+        }
+    }
+
+    /// このタスクをカレンダーに書き出すか（nil は設定に従う）
+    func setCalendarExport(_ id: UUID, _ value: Bool?) {
+        updateActiveTask(id, undoMessage: nil) { task, _ in
+            task.calendarExport = value
+        }
+    }
+
+    private func updateActiveTask(_ id: UUID, undoMessage: String?, _ change: (inout TaskItem, Date) -> Void) {
         guard let index = state.tasks.firstIndex(where: { $0.id == id }),
               state.tasks[index].isActive else { return }
         let current = now()
+        if let undoMessage { recordUndo(undoMessage, taskIDs: [id]) }
         change(&state.tasks[index], current)
         state.tasks[index].updatedAt = current
         commit()
+    }
+
+    // MARK: - 元に戻す
+
+    /// いま取り消せる操作（時間が過ぎたものは nil）
+    func currentUndo(at date: Date? = nil) -> UndoAction? {
+        guard let action = undoAction, action.expiresAt > (date ?? now()) else { return nil }
+        return action
+    }
+
+    /// 操作の前の状態を覚えておく。新しく作るタスクの ID は「前はなかった」として覚える
+    private func recordUndo(_ message: String, taskIDs: [UUID], settingsBefore: AppSettings? = nil) {
+        var before: [UUID: TaskItem?] = [:]
+        for id in taskIDs {
+            before[id] = .some(state.tasks.first { $0.id == id })
+        }
+        undoAction = UndoAction(
+            message: message,
+            expiresAt: now().addingTimeInterval(PlanLimits.undoWindow),
+            tasksBefore: before,
+            settingsBefore: settingsBefore
+        )
+    }
+
+    /// 直前の操作を元に戻す。通知・同期・カレンダー連携の情報も操作前に戻る。
+    @discardableResult
+    func undo() -> Bool {
+        guard let action = currentUndo() else {
+            undoAction = nil
+            return false
+        }
+        let current = now()
+        for (id, before) in action.tasksBefore {
+            let index = state.tasks.firstIndex { $0.id == id }
+            switch (before, index) {
+            case (let item?, let index?):
+                var restored = item
+                // 同期で操作後の状態に負けないよう、更新日時だけは今にする
+                restored.updatedAt = current
+                state.tasks[index] = restored
+            case (let item?, nil):
+                var restored = item
+                restored.updatedAt = current
+                state.tasks.append(restored)
+            case (nil, let index?):
+                // 登録の取り消し：履歴にも残さない
+                state.tasks[index].status = .removed
+                state.tasks[index].completedAt = current
+                state.tasks[index].updatedAt = current
+            case (nil, nil):
+                break
+            }
+        }
+        if let settings = action.settingsBefore {
+            state.settings = settings
+            state.settingsUpdatedAt = current
+        }
+        undoAction = nil
+        commit()
+        return true
+    }
+
+    func dismissUndo() {
+        undoAction = nil
+    }
+
+    // MARK: - 通知の一時停止
+
+    /// 一時停止中か
+    func isPaused(at date: Date? = nil) -> Bool {
+        guard let until = state.pauseUntil else { return false }
+        return until > (date ?? now())
+    }
+
+    /// 通知を止める（15分・30分・1時間・2時間・任意）。無期限には止めない
+    func pauseNotifications(minutes: Int) {
+        let minutes = min(max(1, minutes), PlanLimits.maxPauseMinutes)
+        let current = now()
+        state.pauseUntil = current.addingTimeInterval(Double(minutes) * 60)
+        state.pauseOrigin = .current
+        state.pauseUpdatedAt = current
+        commit()
+    }
+
+    /// 今すぐ再開する。止めていた間に時間が来た未完了タスクがあれば、まとめて 1 回だけ知らせる
+    func resumeNotifications() {
+        guard isPaused() else { return }
+        let current = now()
+        // 1 秒後に再開したことにして、まとめの通知を予約する
+        state.pauseUntil = current.addingTimeInterval(1)
+        state.pauseOrigin = .current
+        state.pauseUpdatedAt = current
+        commit()
+    }
+
+    // MARK: - テンプレート（一括登録）
+
+    func addTemplate(name: String, items: [TemplateItem]) throws {
+        guard !items.isEmpty else { throw TaskError.emptyTemplate }
+        state.templates.append(TaskTemplate(name: Self.normalizedTitle(name), items: items))
+        touchTemplates()
+    }
+
+    func updateTemplate(_ template: TaskTemplate) throws {
+        guard !template.items.isEmpty else { throw TaskError.emptyTemplate }
+        guard let index = state.templates.firstIndex(where: { $0.id == template.id }) else { return }
+        var updated = template
+        updated.name = Self.normalizedTitle(template.name)
+        state.templates[index] = updated
+        touchTemplates()
+    }
+
+    func deleteTemplates(_ ids: Set<UUID>) {
+        state.templates.removeAll { ids.contains($0.id) }
+        touchTemplates()
+    }
+
+    func moveTemplates(from source: IndexSet, to destination: Int) {
+        state.templates.move(fromOffsets: source, toOffset: destination)
+        touchTemplates()
+    }
+
+    private func touchTemplates() {
+        state.templatesUpdatedAt = now()
+        commit()
+    }
+
+    /// 二重登録とみなす時間（同じテンプレートをこの秒数以内にもう一度押したら確認する）
+    static let templateDuplicateWindow: TimeInterval = 5 * 60
+
+    /// テンプレートのタスクをまとめて登録する。
+    /// 無料版で上限を超える場合は 1 件も登録せず、何件足りないかを伝える（黙って一部だけ登録しない）。
+    /// 少し前に同じテンプレートを登録していれば、allowDuplicate が false のあいだは登録しない。
+    @discardableResult
+    func startTemplate(_ template: TaskTemplate, allowDuplicate: Bool = false) throws -> [TaskItem] {
+        guard limits.allowsTemplates else { throw TaskError.proOnly }
+        guard !template.items.isEmpty else { throw TaskError.emptyTemplate }
+        let current = now()
+        if !allowDuplicate {
+            let recent = state.tasks.contains {
+                $0.templateID == template.id && $0.isActive
+                    && current.timeIntervalSince($0.createdAt) < Self.templateDuplicateWindow
+            }
+            if recent { throw TaskError.templateRecentlyStarted }
+        }
+        let items = template.items.map { item -> (title: String, dueDate: Date) in
+            switch item.timing {
+            case .after(let seconds):
+                // 「すぐ」は 1 秒後（過去の時刻では登録できないため）
+                return (item.title, current.addingTimeInterval(Swift.max(1, seconds)))
+            case .at(let hour, let minute):
+                return (item.title, VoiceParser.dueDate(for: .at(hour: hour, minute: minute), now: current, calendar: calendar))
+            }
+        }
+        return try addTasks(items, templateID: template.id)
     }
 
     // MARK: - 繰り返し予定（有料版）
@@ -298,6 +541,13 @@ final class TaskStore: ObservableObject {
     func updateSettings(_ settings: AppSettings) {
         var settings = settings
         if !limits.allowsWorkModes { settings.currentMode = nil }
+        if !limits.allowsCalendarAutoSync { settings.calendarAutoSync = false }
+        let old = state.settings
+        if old.renotifyIntervalMinutes != settings.renotifyIntervalMinutes
+            || old.renotifyCount != settings.renotifyCount
+            || old.snoozeMinutes != settings.snoozeMinutes {
+            recordUndo("再通知の設定を変えました", taskIDs: [], settingsBefore: old)
+        }
         state.settings = settings
         state.settingsUpdatedAt = now()
         commit()
@@ -307,8 +557,66 @@ final class TaskStore: ObservableObject {
     func setPro(_ isPro: Bool) {
         state.isPro = isPro
         state.isProUpdatedAt = now()
-        if !isPro { state.settings.currentMode = nil }
+        if !isPro {
+            state.settings.currentMode = nil
+            state.settings.calendarAutoSync = false
+        }
         commit()
+    }
+
+    // MARK: - カレンダー連携
+
+    /// 書き出した予定・結び直した予定とのつながりを記録する
+    func applyCalendarLinks(_ links: [UUID: CalendarLink]) {
+        guard !links.isEmpty else { return }
+        let current = now()
+        for (id, link) in links {
+            guard let index = state.tasks.firstIndex(where: { $0.id == id }) else { continue }
+            state.tasks[index].calendarEventID = link.eventKey
+            // もう一方の端末にもつながりを伝えるため更新日時を進める。
+            // そろえた日時を同じにして「タスク側が変わった」と見なさないようにする
+            state.tasks[index].updatedAt = current
+            state.tasks[index].calendarSyncedAt = max(current, link.syncedAt)
+        }
+        commit()
+    }
+
+    /// カレンダー側で変わった名前・日時をタスクに反映する（完了状態はアプリの中だけで持つので変えない）
+    func applyCalendarPulls(_ pulls: [CalendarPull]) {
+        guard !pulls.isEmpty else { return }
+        let current = now()
+        for pull in pulls {
+            guard let index = state.tasks.firstIndex(where: { $0.id == pull.taskID }),
+                  state.tasks[index].isActive else { continue }
+            state.tasks[index].title = Self.normalizedTitle(pull.title)
+            state.tasks[index].dueDate = pull.start
+            state.tasks[index].updatedAt = current
+            state.tasks[index].calendarSyncedAt = current
+        }
+        commit()
+    }
+
+    /// カレンダーの予定をタスクとして取り込む。
+    /// 無料版の上限を超える分は取り込まず、その件数を返す（黙って捨てない）。
+    @discardableResult
+    func importCalendarEvents(_ events: [CalendarEventSnapshot]) -> (imported: Int, skipped: Int) {
+        let current = now()
+        let future = events.filter { $0.start > current }.sorted { $0.start < $1.start }
+        guard !future.isEmpty else { return (0, 0) }
+        var available = future.count
+        if let max = limits.maxActiveTasks {
+            available = Swift.max(0, max - state.tasks.filter(\.isActive).count)
+        }
+        let taking = future.prefix(available)
+        for event in taking {
+            var task = TaskItem(title: Self.normalizedTitle(event.title), dueDate: event.start, createdAt: current)
+            task.calendarEventID = event.key
+            task.calendarSyncedAt = current
+            task.importedFromCalendar = true
+            state.tasks.append(task)
+        }
+        if !taking.isEmpty { commit() }
+        return (taking.count, future.count - taking.count)
     }
 
     // MARK: - 同期・更新
@@ -318,6 +626,7 @@ final class TaskStore: ObservableObject {
         var merged = state
         merged.merge(remote)
         merged.prune(now: now(), retentionDays: PlanLimits(isPro: merged.isPro).historyRetentionDays)
+        merged.pruneRemoved(now: now())
         guard merged != state else { return }
         state = merged
         commit(sendSync: false)
@@ -333,17 +642,58 @@ final class TaskStore: ObservableObject {
         let current = now()
         materializeSchedules(now: current)
         state.prune(now: current, retentionDays: limits.historyRetentionDays)
+        state.pruneRemoved(now: current)
+        if let until = state.pauseUntil, until <= current.addingTimeInterval(-24 * 60 * 60) {
+            // 一時停止が終わって 1 日たったら記録を片づける
+            state.pauseUntil = nil
+            state.pauseOrigin = nil
+        }
         storage.save(state)
-        notifier?.reschedule(
-            tasks: state.tasks.filter { $0.isActive && $0.origin == .current },
-            settings: state.settings
-        )
+        if let notifier {
+            notifier.reschedule(
+                notificationPlan(now: current),
+                snoozeMinutes: state.settings.snoozeMinutes,
+                activeTaskIDs: Set(state.tasks.filter(\.isActive).map(\.id))
+            )
+        }
         if sendSync {
             sync?.send(state.syncPayload(now: current))
         }
         #if canImport(WidgetKit)
         WidgetCenter.shared.reloadAllTimelines()
         #endif
+    }
+
+    /// いまの状態から、予約する通知を組み立てる
+    func notificationPlan(now current: Date) -> [PlannedNotification] {
+        let active = state.tasks.filter(\.isActive)
+        let pauseOrigin = state.pauseOrigin ?? .phone
+        return NotificationPlanner.plan(NotificationPlanner.Input(
+            ownTasks: active.filter { $0.origin == .current },
+            allActiveTasks: active,
+            settings: state.settings,
+            pauseUntil: state.pauseUntil,
+            sendsResumeSummary: pauseOrigin == .current,
+            sendsMorningSummary: DeviceKind.current == .phone,
+            plannedCountByDay: plannedOccurrenceCounts(from: current, days: NotificationPlanner.morningSummaryDays),
+            now: current,
+            calendar: calendar
+        ))
+    }
+
+    /// 今日から days 日分、まだタスクになっていない繰り返し予定の回数（日の始まり → 件数）
+    private func plannedOccurrenceCounts(from current: Date, days: Int) -> [Date: Int] {
+        guard !activeSchedules.isEmpty else { return [:] }
+        var result: [Date: Int] = [:]
+        let today = calendar.startOfDay(for: current)
+        for offset in 0..<days {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+            result[day] = calendarItems(on: day, calendar: calendar).filter {
+                if case .planned = $0.kind { return true }
+                return false
+            }.count
+        }
+        return result
     }
 
     static func normalizedTitle(_ title: String) -> String {

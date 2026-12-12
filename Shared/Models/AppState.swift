@@ -13,6 +13,44 @@ struct AppSettings: Codable, Equatable, Sendable {
     var themeColor: ThemeColor = .mono
     /// 画面の明るさ（iPhone のみ。Apple Watch は常に黒）
     var appearance: AppearanceMode = .light
+    /// 文字盤でタスク名を隠す（「次のタスク」とだけ出す）
+    var hideTaskNamesOnWatchFace = false
+
+    /// 朝の予定まとめ通知
+    var morningSummaryEnabled = false
+    var morningSummaryHour = 7
+    var morningSummaryMinute = 0
+    /// 通知する曜日（1=日曜 … 7=土曜）
+    var morningSummaryWeekdays: [Int] = [1, 2, 3, 4, 5, 6, 7]
+
+    /// カレンダーへの書き出し（初期値は連携しない）
+    var calendarExportMode: CalendarExportMode = .off
+    /// 書き出し先のカレンダー（EventKit の calendarIdentifier）。nil は既定のカレンダー
+    var calendarExportCalendarID: String?
+    /// 取り込むカレンダー。空なら取り込まない
+    var calendarImportCalendarIDs: [String] = []
+    /// 自動で取り込み・書き出しをする（有料版）
+    var calendarAutoSync = false
+}
+
+/// カレンダーへの書き出し条件
+enum CalendarExportMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    /// カレンダーと連携しない
+    case off
+    /// 翌日以降の予定だけ（当日中の細かいタイマーでカレンダーが埋まらないように）
+    case futureDaysOnly
+    /// すべて
+    case all
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .off: return "連携しない"
+        case .futureDaysOnly: return "翌日以降の予定のみ"
+        case .all: return "すべての予定"
+        }
+    }
 }
 
 /// ユーザーが選べるテーマカラー。標準は白黒だけのシンプルな見た目。
@@ -57,6 +95,15 @@ extension AppSettings {
         currentMode = try c.decodeIfPresent(WorkMode.self, forKey: .currentMode)
         themeColor = try c.decodeIfPresent(ThemeColor.self, forKey: .themeColor) ?? d.themeColor
         appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
+        hideTaskNamesOnWatchFace = try c.decodeIfPresent(Bool.self, forKey: .hideTaskNamesOnWatchFace) ?? d.hideTaskNamesOnWatchFace
+        morningSummaryEnabled = try c.decodeIfPresent(Bool.self, forKey: .morningSummaryEnabled) ?? d.morningSummaryEnabled
+        morningSummaryHour = try c.decodeIfPresent(Int.self, forKey: .morningSummaryHour) ?? d.morningSummaryHour
+        morningSummaryMinute = try c.decodeIfPresent(Int.self, forKey: .morningSummaryMinute) ?? d.morningSummaryMinute
+        morningSummaryWeekdays = try c.decodeIfPresent([Int].self, forKey: .morningSummaryWeekdays) ?? d.morningSummaryWeekdays
+        calendarExportMode = try c.decodeIfPresent(CalendarExportMode.self, forKey: .calendarExportMode) ?? d.calendarExportMode
+        calendarExportCalendarID = try c.decodeIfPresent(String.self, forKey: .calendarExportCalendarID)
+        calendarImportCalendarIDs = try c.decodeIfPresent([String].self, forKey: .calendarImportCalendarIDs) ?? d.calendarImportCalendarIDs
+        calendarAutoSync = try c.decodeIfPresent(Bool.self, forKey: .calendarAutoSync) ?? d.calendarAutoSync
     }
 }
 
@@ -71,6 +118,14 @@ struct AppState: Codable, Equatable, Sendable {
     var isProUpdatedAt: Date = .distantPast
     /// 繰り返し予定（有料版）
     var schedules: [Schedule] = []
+    /// 通知の一時停止。この日時まで通知しない（nil は停止していない）
+    var pauseUntil: Date?
+    /// 一時停止した端末（再開時のまとめ通知はこの端末だけが出す）
+    var pauseOrigin: DeviceKind?
+    var pauseUpdatedAt: Date = .distantPast
+    /// 一括登録のテンプレート
+    var templates: [TaskTemplate] = []
+    var templatesUpdatedAt: Date = .distantPast
 }
 
 extension AppState {
@@ -85,6 +140,11 @@ extension AppState {
         isPro = try c.decodeIfPresent(Bool.self, forKey: .isPro) ?? d.isPro
         isProUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .isProUpdatedAt) ?? d.isProUpdatedAt
         schedules = try c.decodeIfPresent([Schedule].self, forKey: .schedules) ?? d.schedules
+        pauseUntil = try c.decodeIfPresent(Date.self, forKey: .pauseUntil)
+        pauseOrigin = try c.decodeIfPresent(DeviceKind.self, forKey: .pauseOrigin)
+        pauseUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .pauseUpdatedAt) ?? d.pauseUpdatedAt
+        templates = try c.decodeIfPresent([TaskTemplate].self, forKey: .templates) ?? d.templates
+        templatesUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .templatesUpdatedAt) ?? d.templatesUpdatedAt
     }
 
     /// もう一方の端末から届いたデータを取り込む。
@@ -120,6 +180,15 @@ extension AppState {
             settings = other.settings
             settingsUpdatedAt = other.settingsUpdatedAt
         }
+        if other.pauseUpdatedAt > pauseUpdatedAt {
+            pauseUntil = other.pauseUntil
+            pauseOrigin = other.pauseOrigin
+            pauseUpdatedAt = other.pauseUpdatedAt
+        }
+        if other.templatesUpdatedAt > templatesUpdatedAt {
+            templates = other.templates
+            templatesUpdatedAt = other.templatesUpdatedAt
+        }
         if other.isProUpdatedAt > isProUpdatedAt {
             isPro = other.isPro
             isProUpdatedAt = other.isProUpdatedAt
@@ -131,6 +200,12 @@ extension AppState {
         guard let days = retentionDays else { return }
         let limit = now.addingTimeInterval(-Double(days) * 24 * 60 * 60)
         tasks.removeAll { !$0.isActive && ($0.completedAt ?? $0.updatedAt) < limit }
+    }
+
+    /// 元に戻すで消したタスクの印を 1 日たったら消す（無料・有料に関係なく）
+    mutating func pruneRemoved(now: Date) {
+        let limit = now.addingTimeInterval(-24 * 60 * 60)
+        tasks.removeAll { $0.status == .removed && $0.updatedAt < limit }
     }
 
     /// 同期で送る分。履歴が増えても送信量が膨らまないよう、未完了と直近 1 日の更新だけにする。
