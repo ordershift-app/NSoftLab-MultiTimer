@@ -27,6 +27,11 @@ struct WatchTaskDetailView: View {
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
+                            // どこまでやったかを話して残す
+                            TextField("どこまでやったか", text: Binding(
+                                get: { task.note ?? "" },
+                                set: { store.setNote(taskID, $0) }
+                            ))
                         } else if task.isOverdue(at: context.date) {
                             Text("まだ完了していません")
                                 .foregroundStyle(Theme.overdue)

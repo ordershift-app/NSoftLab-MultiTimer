@@ -52,6 +52,8 @@ struct TaskItem: Identifiable, Codable, Hashable, Sendable {
     /// 時間を決めない「やりかけ」。完了するまで、ときどき手首に知らせる。
     /// このとき dueDate は「次に知らせる間隔を数えはじめる時刻」（登録時刻・あとで通知の時刻）
     var openEnded: Bool?
+    /// どこまでやったか（「ルートまで確認済み」など）。中断したところから再開するためのひとこと
+    var note: String?
 
     init(
         id: UUID = UUID(),

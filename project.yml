@@ -26,6 +26,7 @@ targets:
     sources:
       - path: iPhoneApp
       - path: Shared
+        excludes: ["Widget/**"]
     info:
       path: iPhoneApp/Info.plist
       properties:
@@ -41,6 +42,7 @@ targets:
             CFBundleURLSchemes: [multitimer]
         NSCalendarsFullAccessUsageDescription: タスクとカレンダーの予定を連携するために使います。予定の名前と日時だけを読み書きし、外部には送りません。
         NSSiriUsageDescription: 話しかけてタスクを登録するために使います。
+        NSSupportsLiveActivities: true
     entitlements:
       path: iPhoneApp/MultiTimer.entitlements
       properties:
@@ -53,6 +55,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
     dependencies:
       - target: MultiTimerWatch
+      - target: MultiTimerPhoneWidget
 
   # ─────────────── Apple Watch アプリ ───────────────
   MultiTimerWatch:
@@ -61,6 +64,7 @@ targets:
     sources:
       - path: WatchApp
       - path: Shared
+        excludes: ["Widget/**"]
     info:
       path: WatchApp/Info.plist
       properties:
@@ -90,6 +94,7 @@ targets:
     platform: watchOS
     sources:
       - path: WatchWidget
+      - path: Shared/Widget
       - path: Shared/Models
       - path: Shared/Storage
       - path: Shared/Logic/DurationFormatter.swift
@@ -109,6 +114,34 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nsoftlab.multitimer.watchkitapp.widget
         PRODUCT_NAME: MultiTimerWatchWidget
+
+  # ─────────────── iPhone のロック画面・ダイナミックアイランド ───────────────
+  MultiTimerPhoneWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PhoneWidget
+      - path: Shared/Widget
+      - path: Shared/Models
+      - path: Shared/Storage
+      - path: Shared/Logic/DurationFormatter.swift
+      - path: Shared/UI/Theme.swift
+    info:
+      path: PhoneWidget/Info.plist
+      properties:
+        CFBundleDisplayName: マルチタイマー
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: PhoneWidget/MultiTimerPhoneWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.nsoftlab.multitimer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nsoftlab.multitimer.widget
+        PRODUCT_NAME: MultiTimerPhoneWidget
+        TARGETED_DEVICE_FAMILY: "1"
 
   # ─────────────── テスト ───────────────
   MultiTimerTests:

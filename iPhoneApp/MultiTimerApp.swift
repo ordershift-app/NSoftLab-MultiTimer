@@ -17,6 +17,10 @@ struct MultiTimerApp: App {
                         store.refresh()
                         CalendarService.shared.autoSyncIfEnabled()
                     }
+                    syncLiveActivity()
+                }
+                .onChange(of: store.state) { _, _ in
+                    syncLiveActivity()
                 }
                 .onOpenURL { url in
                     store.route = AppRoute(url: url)
@@ -25,8 +29,15 @@ struct MultiTimerApp: App {
                     if !ScreenshotMode.isActive && !AppEnvironment.isRunningTests {
                         CalendarService.shared.startAutoSync(store: store)
                     }
+                    syncLiveActivity()
                 }
         }
+    }
+
+    /// ロック画面・ダイナミックアイランドの「やりかけ」表示を合わせる
+    private func syncLiveActivity() {
+        guard !AppEnvironment.isRunningTests else { return }
+        LiveActivityController.shared.sync(state: store.state, canStart: scenePhase == .active)
     }
 }
 
@@ -60,9 +71,9 @@ struct PhoneRootView: View {
         .onChange(of: store.route) { _, route in
             // 通知・ショートカットから開いたとき
             switch route {
-            case .voice, .active, .today:
+            case .voice, .active, .today, .review:
                 tab = 0
-                if route != .voice { store.route = nil }
+                if route != .voice && route != .review { store.route = nil }
             case .templates:
                 tab = 2
                 store.route = nil

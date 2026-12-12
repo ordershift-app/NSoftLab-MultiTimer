@@ -48,6 +48,15 @@ struct PhoneHistoryView: View {
             }
             .themedListBackground()
             .navigationTitle("履歴")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        PhoneInsightsView()
+                    } label: {
+                        Label("振り返り", systemImage: "chart.bar")
+                    }
+                }
+            }
         }
     }
 }

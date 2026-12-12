@@ -1,0 +1,79 @@
+import SwiftUI
+
+/// 申し送り前の確認（Watch）：残っていること・やったこと・勤務の開始と終了
+struct WatchReviewView: View {
+    @EnvironmentObject private var store: TaskStore
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let review = store.shiftReview(at: context.date)
+            List {
+                Section {
+                    if let shift = store.activeShift(at: context.date) {
+                        Text("勤務中 \(DurationFormatter.clock(shift.start))〜\(DurationFormatter.clock(shift.end))")
+                            .font(.caption2)
+                        Button("勤務を終える") { store.endShift() }
+                    } else {
+                        NavigationLink("勤務を始める") { WatchShiftStartView() }
+                    }
+                }
+
+                Section("残っていること \(review.remaining.count)件") {
+                    if review.remaining.isEmpty {
+                        Text("ありません").foregroundStyle(.secondary)
+                    }
+                    ForEach(review.remaining) { task in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(task.title).font(.headline).lineLimit(1)
+                            Text(task.isOpenEnded ? (task.note ?? "やりかけ") : "\(DurationFormatter.clock(task.dueDate))〜未完了")
+                                .font(.caption2)
+                                .foregroundStyle(task.isOpenEnded ? Color.secondary : Theme.overdue)
+                        }
+                        .swipeActions {
+                            Button { store.complete(task.id) } label: { Label("完了", systemImage: "checkmark") }
+                                .tint(Theme.swipePrimary)
+                        }
+                    }
+                }
+
+                Section("やったこと \(review.done.count)件") {
+                    ForEach(review.done) { task in
+                        HStack {
+                            Text(task.title).lineLimit(1)
+                            Spacer()
+                            Text(task.completedAt.map { DurationFormatter.clock($0) } ?? "")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("申し送り前")
+    }
+}
+
+/// 勤務を始める：終わるまでの時間を選ぶ
+struct WatchShiftStartView: View {
+    @EnvironmentObject private var store: TaskStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            ForEach([8, 9, 12, 16], id: \.self) { hours in
+                Button {
+                    store.startShift(end: Date().addingTimeInterval(Double(hours) * 60 * 60))
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text("\(hours)時間")
+                        Spacer()
+                        Text("〜\(DurationFormatter.clock(Date().addingTimeInterval(Double(hours) * 60 * 60)))")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .navigationTitle("勤務を始める")
+    }
+}

@@ -6,6 +6,7 @@ enum WatchRoute: Hashable {
     case favorites
     case templates
     case pause
+    case review
 }
 
 /// ホーム画面：タスクの一覧と残り時間、未完了の件数
@@ -26,6 +27,7 @@ struct WatchHomeView: View {
                 case .favorites: WatchFavoritesView()
                 case .templates: WatchTemplatesView()
                 case .pause: WatchPauseView()
+                case .review: WatchReviewView()
                 }
             }
             .toolbar {
@@ -57,6 +59,8 @@ struct WatchHomeView: View {
                 path = [.favorites]
             case "templates":
                 path = [.templates]
+            case "review":
+                path = [.review]
             default:
                 break
             }
@@ -81,6 +85,7 @@ struct WatchHomeView: View {
         case .voice: path = [.voice]
         case .active, .today: path = []
         case .templates: path = [.templates]
+        case .review: path = [.review]
         }
         store.route = nil
     }
@@ -136,6 +141,9 @@ struct WatchHomeView: View {
             }
 
             Section {
+                NavigationLink(value: WatchRoute.review) {
+                    Label("申し送り前の確認", systemImage: "list.clipboard")
+                }
                 NavigationLink(value: WatchRoute.templates) {
                     Label("テンプレート", systemImage: "square.stack")
                 }
@@ -211,9 +219,10 @@ struct WatchTaskRow: View {
                     .font(.headline)
                     .lineLimit(1)
                 if task.isOpenEnded {
-                    Text("やりかけ")
+                    Text(task.note ?? "やりかけ")
                         .font(.caption2)
                         .foregroundStyle(.tint)
+                        .lineLimit(1)
                 } else if overdue {
                     Text("未完了")
                         .font(.caption2)

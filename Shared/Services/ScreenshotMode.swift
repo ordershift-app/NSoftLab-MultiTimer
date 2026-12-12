@@ -54,6 +54,9 @@ enum ScreenshotMode {
         // 時間を決めない「やりかけ」
         var openTask = task("記録", dueIn: -8 * 60, createdAgo: 8 * 60)
         openTask.openEnded = true
+        openTask.note = "経過表まで"
+        // 4 時間前に始めた勤務（あと 4 時間で終わる）
+        state.shift = ShiftSession(start: now.addingTimeInterval(-4 * 3600), end: now.addingTimeInterval(4 * 3600))
 
         state.tasks = [
             openTask,

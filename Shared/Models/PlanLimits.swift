@@ -26,6 +26,8 @@ struct PlanLimits: Equatable, Sendable {
     var allowsManualCalendarSync: Bool { true }
     /// カレンダーの自動の取り込み・書き出し（双方向の自動同期）
     var allowsCalendarAutoSync: Bool { isPro }
+    /// 振り返り（よく遅れるタスク・中断の多い時間帯）
+    var allowsInsights: Bool { isPro }
 
     // 無料版・有料版に関係ない決まり
 

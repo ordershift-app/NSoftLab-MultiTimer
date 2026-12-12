@@ -109,10 +109,13 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let info = response.notification.request.content.userInfo
-        if let kind = info[NotificationKeys.kind] as? String,
-           kind == PlannedNotification.Kind.morningSummary.rawValue || kind == PlannedNotification.Kind.resumeSummary.rawValue {
-            // まとめの通知：朝は今日の一覧、一時停止明けは未完了の一覧を開く
-            let route: AppRoute = kind == PlannedNotification.Kind.morningSummary.rawValue ? .today : .active
+        let summaryRoutes: [String: AppRoute] = [
+            PlannedNotification.Kind.morningSummary.rawValue: .today,
+            PlannedNotification.Kind.resumeSummary.rawValue: .active,
+            PlannedNotification.Kind.shiftEnd.rawValue: .review,
+        ]
+        if let kind = info[NotificationKeys.kind] as? String, let route = summaryRoutes[kind] {
+            // まとめの通知：朝は今日の一覧、一時停止明けは未完了の一覧、勤務の終わりは申し送り前の一覧
             Task { @MainActor [weak self] in
                 self?.store?.route = route
                 completionHandler()

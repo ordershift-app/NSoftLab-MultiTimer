@@ -15,6 +15,16 @@ struct AppSettings: Codable, Equatable, Sendable {
     var appearance: AppearanceMode = .light
     /// やりかけ（時間なし）を知らせる間隔（分）
     var nudgeIntervalMinutes = 20
+    /// はじめは早めに知らせる（5分後・さらに10分後、その後は上の間隔）
+    var nudgeEscalation = false
+    /// 夜間など、やりかけを知らせない時間帯
+    var nudgeQuietHoursEnabled = false
+    var nudgeQuietStartHour = 22
+    var nudgeQuietEndHour = 7
+    /// 勤務が終わる何分前に「申し送り前の確認」を知らせるか（0 で知らせない）
+    var shiftEndReminderMinutes = 30
+    /// iPhone のロック画面・ダイナミックアイランドに、やりかけを出し続ける
+    var liveActivityEnabled = true
     /// 文字盤でタスク名を隠す（「次のタスク」とだけ出す）
     var hideTaskNamesOnWatchFace = false
 
@@ -98,6 +108,12 @@ extension AppSettings {
         themeColor = try c.decodeIfPresent(ThemeColor.self, forKey: .themeColor) ?? d.themeColor
         appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
         nudgeIntervalMinutes = try c.decodeIfPresent(Int.self, forKey: .nudgeIntervalMinutes) ?? d.nudgeIntervalMinutes
+        nudgeEscalation = try c.decodeIfPresent(Bool.self, forKey: .nudgeEscalation) ?? d.nudgeEscalation
+        nudgeQuietHoursEnabled = try c.decodeIfPresent(Bool.self, forKey: .nudgeQuietHoursEnabled) ?? d.nudgeQuietHoursEnabled
+        nudgeQuietStartHour = try c.decodeIfPresent(Int.self, forKey: .nudgeQuietStartHour) ?? d.nudgeQuietStartHour
+        nudgeQuietEndHour = try c.decodeIfPresent(Int.self, forKey: .nudgeQuietEndHour) ?? d.nudgeQuietEndHour
+        shiftEndReminderMinutes = try c.decodeIfPresent(Int.self, forKey: .shiftEndReminderMinutes) ?? d.shiftEndReminderMinutes
+        liveActivityEnabled = try c.decodeIfPresent(Bool.self, forKey: .liveActivityEnabled) ?? d.liveActivityEnabled
         hideTaskNamesOnWatchFace = try c.decodeIfPresent(Bool.self, forKey: .hideTaskNamesOnWatchFace) ?? d.hideTaskNamesOnWatchFace
         morningSummaryEnabled = try c.decodeIfPresent(Bool.self, forKey: .morningSummaryEnabled) ?? d.morningSummaryEnabled
         morningSummaryHour = try c.decodeIfPresent(Int.self, forKey: .morningSummaryHour) ?? d.morningSummaryHour
@@ -129,6 +145,9 @@ struct AppState: Codable, Equatable, Sendable {
     /// 一括登録のテンプレート
     var templates: [TaskTemplate] = []
     var templatesUpdatedAt: Date = .distantPast
+    /// いまの勤務（または直近の勤務）
+    var shift: ShiftSession?
+    var shiftUpdatedAt: Date = .distantPast
 }
 
 extension AppState {
@@ -148,6 +167,8 @@ extension AppState {
         pauseUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .pauseUpdatedAt) ?? d.pauseUpdatedAt
         templates = try c.decodeIfPresent([TaskTemplate].self, forKey: .templates) ?? d.templates
         templatesUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .templatesUpdatedAt) ?? d.templatesUpdatedAt
+        shift = try c.decodeIfPresent(ShiftSession.self, forKey: .shift)
+        shiftUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .shiftUpdatedAt) ?? d.shiftUpdatedAt
     }
 
     /// もう一方の端末から届いたデータを取り込む。
@@ -187,6 +208,10 @@ extension AppState {
             pauseUntil = other.pauseUntil
             pauseOrigin = other.pauseOrigin
             pauseUpdatedAt = other.pauseUpdatedAt
+        }
+        if other.shiftUpdatedAt > shiftUpdatedAt {
+            shift = other.shift
+            shiftUpdatedAt = other.shiftUpdatedAt
         }
         if other.templatesUpdatedAt > templatesUpdatedAt {
             templates = other.templates

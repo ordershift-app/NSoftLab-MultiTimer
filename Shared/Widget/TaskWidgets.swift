@@ -1,11 +1,20 @@
 import SwiftUI
 import WidgetKit
 
-// 文字盤のコンプリケーション。3 種類を用意し、1 つの文字盤に複数並べられる。
+// Apple Watch の文字盤と iPhone のロック画面のウィジェット（同じコードを両方で使う）。
+// 3 種類を用意し、1 つの文字盤・ロック画面に複数並べられる。
 // ・すぐ登録：タップで音声登録の画面を開く
 // ・件数：未完了・期限超過・一時停止中を表示し、タップで未完了の一覧を開く
 // ・次の予定：次のタスク名・時刻・残り時間（名前を隠す設定あり）
 // 表示は OS が決めた間隔で更新されるため、即時の反映は保証しない。
+
+enum WidgetFamilies {
+    #if os(watchOS)
+    static let accessory: [WidgetFamily] = [.accessoryCircular, .accessoryCorner, .accessoryInline, .accessoryRectangular]
+    #else
+    static let accessory: [WidgetFamily] = [.accessoryCircular, .accessoryInline, .accessoryRectangular]
+    #endif
+}
 
 private enum WidgetLinks {
     static let voice = URL(string: "multitimer://voice")!
@@ -128,10 +137,12 @@ struct QuickAddWidgetView: View {
     @ViewBuilder
     private var content: some View {
         switch family {
+        #if os(watchOS)
         case .accessoryCorner:
             Image(systemName: "mic.fill")
                 .font(.title3)
                 .widgetLabel("登録")
+        #endif
         case .accessoryInline:
             Label("話して登録", systemImage: "mic.fill")
         case .accessoryRectangular:
@@ -164,7 +175,7 @@ struct QuickAddWidget: Widget {
         }
         .configurationDisplayName("すぐ登録")
         .description("タップで音声登録を開きます")
-        .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryInline, .accessoryRectangular])
+        .supportedFamilies(WidgetFamilies.accessory)
     }
 }
 
@@ -190,10 +201,12 @@ struct CountWidgetView: View {
     @ViewBuilder
     private var content: some View {
         switch family {
+        #if os(watchOS)
         case .accessoryCorner:
             Text("\(entry.activeCount)")
                 .font(.title3.bold())
                 .widgetLabel(entry.statusText)
+        #endif
         case .accessoryInline:
             Label(entry.statusText, systemImage: symbol)
         case .accessoryRectangular:
@@ -234,7 +247,7 @@ struct CountWidget: Widget {
         }
         .configurationDisplayName("未完了の件数")
         .description("未完了・期限超過の件数と一時停止中の表示。タップで未完了の一覧を開きます")
-        .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryInline, .accessoryRectangular])
+        .supportedFamilies(WidgetFamilies.accessory)
     }
 }
 
@@ -269,6 +282,7 @@ struct NextTaskWidgetView: View {
     @ViewBuilder
     private var content: some View {
         switch family {
+        #if os(watchOS)
         case .accessoryCorner:
             Image(systemName: entry.nextIsOverdue ? "exclamationmark.circle" : "timer")
                 .font(.title3)
@@ -279,6 +293,7 @@ struct NextTaskWidgetView: View {
                         Text(entry.nextTitle)
                     }
                 }
+        #endif
         case .accessoryInline:
             if let next = entry.next {
                 if entry.nextIsOpen {
@@ -340,15 +355,6 @@ struct NextTaskWidget: Widget {
         }
         .configurationDisplayName("やりかけ・次の予定")
         .description("いちばん古いやりかけ、または次のタスクの名前・時刻・残り時間")
-        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner])
-    }
-}
-
-@main
-struct MultiTimerWidgets: WidgetBundle {
-    var body: some Widget {
-        QuickAddWidget()
-        CountWidget()
-        NextTaskWidget()
+        .supportedFamilies(WidgetFamilies.accessory)
     }
 }

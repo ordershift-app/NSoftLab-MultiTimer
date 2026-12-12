@@ -70,6 +70,21 @@ struct PhoneSettingsView: View {
                 Section {
                     Stepper("やりかけを知らせる間隔：\(store.state.settings.nudgeIntervalMinutes)分",
                             value: settingBinding(\.nudgeIntervalMinutes), in: 5...120, step: 5)
+                    Toggle("はじめは早めに知らせる（5分後・15分後）", isOn: settingBinding(\.nudgeEscalation))
+                    Toggle("やりかけを知らせない時間帯", isOn: settingBinding(\.nudgeQuietHoursEnabled))
+                    if store.state.settings.nudgeQuietHoursEnabled {
+                        Picker("始まり", selection: settingBinding(\.nudgeQuietStartHour)) {
+                            ForEach(0..<24, id: \.self) { Text("\($0)時").tag($0) }
+                        }
+                        Picker("終わり", selection: settingBinding(\.nudgeQuietEndHour)) {
+                            ForEach(0..<24, id: \.self) { Text("\($0)時").tag($0) }
+                        }
+                    }
+                    Picker("勤務の終わりの確認", selection: settingBinding(\.shiftEndReminderMinutes)) {
+                        Text("知らせない").tag(0)
+                        ForEach([15, 30, 45, 60], id: \.self) { Text("\($0)分前").tag($0) }
+                    }
+                    Toggle("ロック画面にやりかけを表示", isOn: settingBinding(\.liveActivityEnabled))
                     Stepper("再通知の間隔：\(store.state.settings.renotifyIntervalMinutes)分",
                             value: settingBinding(\.renotifyIntervalMinutes), in: 1...30)
                     Stepper("再通知の回数：\(store.state.settings.renotifyCount)回",
@@ -111,11 +126,11 @@ struct PhoneSettingsView: View {
                 }
 
                 Section {
-                    Toggle("文字盤でタスク名を隠す", isOn: settingBinding(\.hideTaskNamesOnWatchFace))
+                    Toggle("文字盤・ロック画面でタスク名を隠す", isOn: settingBinding(\.hideTaskNamesOnWatchFace))
                 } header: {
-                    Text("Apple Watch の文字盤")
+                    Text("文字盤・ロック画面")
                 } footer: {
-                    Text("オンにすると、文字盤には「次のタスク」とだけ表示します。人に見られる場所で使うときに。")
+                    Text("オンにすると、Apple Watch の文字盤と iPhone のロック画面には「やりかけ」「次のタスク」とだけ表示します。人に見られる場所で使うときに。")
                 }
 
                 Section {

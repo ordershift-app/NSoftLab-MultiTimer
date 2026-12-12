@@ -11,6 +11,7 @@ struct PhoneTasksView: View {
     @State private var addSheet: PhoneAddTaskView.Mode?
     @State private var focused: FocusedTask?
     @State private var showCustomPause = false
+    @State private var showReview = false
 
     var body: some View {
         NavigationStack {
@@ -50,6 +51,14 @@ struct PhoneTasksView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        showReview = true
+                    } label: {
+                        Image(systemName: "list.clipboard")
+                    }
+                    .accessibilityLabel("申し送り前の確認")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
                         addSheet = .duration
                     } label: {
                         Image(systemName: "plus")
@@ -59,6 +68,9 @@ struct PhoneTasksView: View {
             }
             .sheet(item: $addSheet) { mode in
                 PhoneAddTaskView(initialMode: mode)
+            }
+            .sheet(isPresented: $showReview) {
+                PhoneReviewView()
             }
             .sheet(isPresented: $showCustomPause) {
                 PhoneCustomPauseView()
@@ -74,6 +86,8 @@ struct PhoneTasksView: View {
             switch ScreenshotMode.screen {
             case "add":
                 addSheet = .duration
+            case "review":
+                showReview = true
             case "voiceAdd":
                 addSheet = .voice
             case "detail":
@@ -94,6 +108,11 @@ struct PhoneTasksView: View {
             }
         }
         .onChange(of: store.route) { _, route in
+            if route == .review {
+                showReview = true
+                store.route = nil
+                return
+            }
             if route == .voice {
                 addSheet = .voice
                 store.route = nil
@@ -209,7 +228,7 @@ struct PhoneTaskRow: View {
                 Text(task.title)
                     .font(.headline)
                 Text(task.isOpenEnded
-                     ? "\(DurationFormatter.clock(task.createdAt)) から"
+                     ? "\(DurationFormatter.clock(task.createdAt)) から" + (task.note.map { "・\($0)" } ?? "")
                      : overdue
                      ? "\(DurationFormatter.clock(task.dueDate)) を過ぎています"
                      : "\(DurationFormatter.clock(task.dueDate)) まで")
@@ -291,6 +310,12 @@ struct PhoneTaskDetailView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
+
+                    TextField("どこまでやったか（例：ルートまで確認済み）", text: Binding(
+                        get: { task.note ?? "" },
+                        set: { store.setNote(taskID, $0) }
+                    ))
+                    .textFieldStyle(.roundedBorder)
 
                     DatePicker(
                         task.isOpenEnded ? "時刻を決める" : "時刻を変える",

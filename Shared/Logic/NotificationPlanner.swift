@@ -11,6 +11,8 @@ struct PlannedNotification: Equatable, Sendable {
         case resumeSummary
         /// 朝の予定まとめ
         case morningSummary
+        /// 勤務が終わる前の「申し送り前の確認」
+        case shiftEnd
     }
 
     var id: String
@@ -47,6 +49,10 @@ enum NotificationPlanner {
         var plannedCountByDay: [Date: Int] = [:]
         var now: Date
         var calendar: Calendar
+        /// いまの勤務（やりかけの知らせは勤務の終わりで止める）
+        var shift: ShiftSession? = nil
+        /// 勤務が終わる前の知らせをこの端末から出すか
+        var sendsShiftReminder = false
     }
 
     static func plan(_ input: Input) -> [PlannedNotification] {
@@ -94,6 +100,9 @@ enum NotificationPlanner {
             }
         }
 
+        // 2-2. 勤務が終わる前の確認
+        result += shiftReminder(input)
+
         // 3. 朝の予定まとめ
         if input.sendsMorningSummary, settings.morningSummaryEnabled, !settings.morningSummaryWeekdays.isEmpty {
             result += morningSummaries(input)
@@ -105,41 +114,91 @@ enum NotificationPlanner {
 
     /// やりかけの知らせ。いちばん早く数えはじめたものから間隔ごとに 1 回ずつ。
     /// 何件あっても 1 回の知らせにまとめる（件数が増えても手首が何度も鳴らないように）。
+    /// 「はじめは早めに」がオンなら 5 分後・さらに 10 分後、その後は設定の間隔。
+    /// 一時停止中・知らせない時間帯は鳴らさず、勤務中なら勤務の終わりで止める。
     private static func nudges(_ input: Input, pauseUntil: Date?) -> [PlannedNotification] {
         let open = input.ownTasks.filter { $0.isActive && $0.isOpenEnded }
-        guard !open.isEmpty else { return [] }
-        let interval = Double(max(1, input.settings.nudgeIntervalMinutes) * 60)
-        // 名前に出すのは、いちばん古いやりかけ
-        let oldest = open.min { $0.createdAt < $1.createdAt }!
         guard let base = open.map(\.dueDate).min() else { return [] }
+        let settings = input.settings
+        let interval = Double(max(1, settings.nudgeIntervalMinutes) * 60)
+        let steps: [TimeInterval] = settings.nudgeEscalation ? [5 * 60, 10 * 60] : []
+        let stopAt: Date? = input.shift.flatMap { $0.isActive(at: input.now) ? $0.end : nil }
 
-        var slot = base.addingTimeInterval(interval)
-        if slot <= input.now {
-            let passed = ceil(input.now.timeIntervalSince(base) / interval)
-            slot = base.addingTimeInterval(max(1, passed) * interval)
-            if slot <= input.now { slot = slot.addingTimeInterval(interval) }
+        // 基準の時刻から、いまより後の最初の回まで進める
+        var slot = base
+        var stepIndex = 0
+        func advance() {
+            if stepIndex < steps.count {
+                slot = slot.addingTimeInterval(steps[stepIndex])
+                stepIndex += 1
+            } else {
+                slot = slot.addingTimeInterval(interval)
+            }
         }
+        advance()
+        if slot <= input.now, stepIndex >= steps.count {
+            let passed = ceil(input.now.timeIntervalSince(slot) / interval)
+            slot = slot.addingTimeInterval(max(0, passed) * interval)
+        }
+        while slot <= input.now { advance() }
+
         var result: [PlannedNotification] = []
         var count = 0
-        while count < nudgeSlots {
-            defer { slot = slot.addingTimeInterval(interval) }
+        var guardCount = 0
+        while count < nudgeSlots && guardCount < nudgeSlots * 20 {
+            guardCount += 1
+            defer { advance() }
+            if let stopAt, slot > stopAt { break }
             // 一時停止中は鳴らさない（再開のまとめに任せる）
             if let pauseUntil, slot < pauseUntil { continue }
+            if isQuiet(slot, settings: settings, calendar: input.calendar) { continue }
             count += 1
             // 知らせる時点でまだ数えはじめていないもの（あとで通知の途中）は数えない
             let due = open.filter { $0.dueDate < slot }
-            guard !due.isEmpty else { continue }
-            let named = due.min { $0.createdAt < $1.createdAt } ?? oldest
+            guard let named = due.min(by: { $0.createdAt < $1.createdAt }) else { continue }
+            var title = "やりかけ：\(named.title)"
+            if let note = named.note, !note.isEmpty { title += "（\(note)）" }
             result.append(PlannedNotification(
                 id: "nudge-\(Int(slot.timeIntervalSince1970))",
                 kind: .nudge,
                 fireDate: slot,
-                title: "やりかけ：\(named.title)",
+                title: title,
                 body: due.count > 1 ? "ほかに\(due.count - 1)件のやりかけがあります" : "終わったら「完了」を押してください",
                 taskID: named.id
             ))
         }
         return result
+    }
+
+    /// 知らせない時間帯か（22時〜7時のように日をまたいでもよい）
+    static func isQuiet(_ date: Date, settings: AppSettings, calendar: Calendar) -> Bool {
+        guard settings.nudgeQuietHoursEnabled else { return false }
+        let hour = calendar.component(.hour, from: date)
+        let start = settings.nudgeQuietStartHour
+        let end = settings.nudgeQuietEndHour
+        if start == end { return false }
+        return start < end ? (hour >= start && hour < end) : (hour >= start || hour < end)
+    }
+
+    /// 勤務が終わる前の「申し送り前の確認」
+    private static func shiftReminder(_ input: Input) -> [PlannedNotification] {
+        guard input.sendsShiftReminder, let shift = input.shift, shift.isActive(at: input.now),
+              input.settings.shiftEndReminderMinutes > 0 else { return [] }
+        let fire = shift.end.addingTimeInterval(-Double(input.settings.shiftEndReminderMinutes) * 60)
+        guard fire > input.now else { return [] }
+        // その時点で残っていそうなもの：やりかけ＋時間を過ぎているはずのもの
+        let remaining = input.allActiveTasks.filter { $0.isOpenEnded || $0.dueDate <= shift.end }.count
+        let body = remaining > 0
+            ? "やりかけ・未完了が\(remaining)件あります。今日やったことと一緒に確認しましょう。"
+            : "やりかけはありません。今日やったことを確認できます。"
+        return [PlannedNotification(
+            id: "shift-end-\(Int(shift.end.timeIntervalSince1970))",
+            kind: .shiftEnd,
+            fireDate: fire,
+            title: "申し送り前の確認（勤務終了まであと\(input.settings.shiftEndReminderMinutes)分）",
+            body: body,
+            taskID: nil
+        )]
     }
 
     /// 朝のまとめ。件数は予約した時点で分かっている内容で数える。

@@ -14,6 +14,8 @@ enum AppRoute: Equatable, Sendable {
     case today
     /// テンプレートの一覧
     case templates
+    /// 申し送り前の一覧（今日やったこと・やりかけ）
+    case review
 }
 
 extension AppRoute {
@@ -25,6 +27,7 @@ extension AppRoute {
         case "active", "overdue": self = .active
         case "today": self = .today
         case "templates": self = .templates
+        case "review": self = .review
         default: return nil
         }
     }
@@ -35,6 +38,7 @@ extension AppRoute {
         case .active: return URL(string: "multitimer://active")!
         case .today: return URL(string: "multitimer://today")!
         case .templates: return URL(string: "multitimer://templates")!
+        case .review: return URL(string: "multitimer://review")!
         }
     }
 }
@@ -261,6 +265,14 @@ final class TaskStore: ObservableObject {
         }
     }
 
+    /// どこまでやったかを残す（空にすると消す）
+    func setNote(_ id: UUID, _ note: String?) {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        updateActiveTask(id, undoMessage: nil) { task, _ in
+            task.note = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        }
+    }
+
     /// このタスクをカレンダーに書き出すか（nil は設定に従う）
     func setCalendarExport(_ id: UUID, _ value: Bool?) {
         updateActiveTask(id, undoMessage: nil) { task, _ in
@@ -368,6 +380,33 @@ final class TaskStore: ObservableObject {
         state.pauseUntil = current.addingTimeInterval(1)
         state.pauseOrigin = .current
         state.pauseUpdatedAt = current
+        commit()
+    }
+
+    // MARK: - 勤務
+
+    /// いまの勤務（勤務中でなければ nil）
+    func activeShift(at date: Date? = nil) -> ShiftSession? {
+        guard let shift = state.shift, shift.isActive(at: date ?? now()) else { return nil }
+        return shift
+    }
+
+    /// 勤務を始める。終わる予定の時刻の少し前に「申し送り前の確認」を知らせる
+    func startShift(end: Date) {
+        let current = now()
+        guard end > current else { return }
+        state.shift = ShiftSession(start: current, end: end)
+        state.shiftUpdatedAt = current
+        commit()
+    }
+
+    /// 勤務を終える（申し送り前の一覧は、この勤務の分を見られる）
+    func endShift() {
+        guard var shift = state.shift, shift.endedAt == nil else { return }
+        let current = now()
+        shift.endedAt = current
+        state.shift = shift
+        state.shiftUpdatedAt = current
         commit()
     }
 
@@ -694,7 +733,9 @@ final class TaskStore: ObservableObject {
             sendsMorningSummary: DeviceKind.current == .phone,
             plannedCountByDay: plannedOccurrenceCounts(from: current, days: NotificationPlanner.morningSummaryDays),
             now: current,
-            calendar: calendar
+            calendar: calendar,
+            shift: state.shift,
+            sendsShiftReminder: state.shift?.origin == .current
         ))
     }
 
