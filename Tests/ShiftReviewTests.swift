@@ -205,4 +205,53 @@ final class ShiftReviewTests: XCTestCase {
         XCTAssertEqual(AppRoute(url: URL(string: "multitimer://review")!), .review)
         XCTAssertEqual(AppRoute.review.url.absoluteString, "multitimer://review")
     }
+
+    // MARK: - 勤務中のメモ
+
+    func testNotesAppearInReviewAndHandoverText() throws {
+        let store = makeStore()
+        store.startShift(end: clock.addingTimeInterval(8 * 3600))
+        clock = clock.addingTimeInterval(10 * 60)
+        store.addNote("  夕食は半量 ")
+        clock = clock.addingTimeInterval(10 * 60)
+        store.addNote("医師に報告済み")
+        XCTAssertNil(store.addNote("   "), "空のメモは残さない")
+
+        let review = store.shiftReview(at: clock)
+        XCTAssertEqual(review.notes.map(\.text), ["夕食は半量", "医師に報告済み"])
+        let text = review.handoverText(now: clock)
+        XCTAssertTrue(text.contains("■ メモ（2件）"), text)
+        XCTAssertTrue(text.contains("夕食は半量"))
+        XCTAssertEqual(sync.sent.last?.notes.count, 2, "メモはもう一方の端末にも送る")
+    }
+
+    func testEditAndDeleteNote() throws {
+        let store = makeStore()
+        let note = try XCTUnwrap(store.addNote("血糖 測定"))
+        clock = clock.addingTimeInterval(60)
+        store.updateNote(note.id, text: "血糖 再測定")
+        XCTAssertEqual(store.shiftReview(at: clock).notes.first?.text, "血糖 再測定")
+        store.deleteNote(note.id)
+        XCTAssertTrue(store.shiftReview(at: clock).notes.isEmpty)
+        XCTAssertEqual(store.state.notes.first?.deleted, true, "同期のため印を残す")
+        clock = clock.addingTimeInterval(25 * 3600)
+        store.refresh()
+        XCTAssertTrue(store.state.notes.isEmpty, "1 日たったら印も消す")
+    }
+
+    func testNotesMergeFromOtherDevice() {
+        let store = makeStore()
+        var remote = store.state
+        remote.notes = [ShiftNote(text: "Watch で残したメモ", createdAt: clock)]
+        store.receive(remote)
+        XCTAssertEqual(store.shiftReview(at: clock).notes.map(\.text), ["Watch で残したメモ"])
+    }
+
+    func testFreePlanKeepsNotesFor7Days() {
+        let store = makeStore()
+        store.addNote("古いメモ")
+        clock = clock.addingTimeInterval(8 * 24 * 3600)
+        store.refresh()
+        XCTAssertTrue(store.state.notes.isEmpty)
+    }
 }

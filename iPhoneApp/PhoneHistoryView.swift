@@ -7,6 +7,7 @@ struct PhoneHistoryView: View {
     private struct DayGroup: Identifiable {
         let day: Date
         let tasks: [TaskItem]
+        var notes: [ShiftNote] = []
         var id: Date { day }
     }
 
@@ -15,13 +16,18 @@ struct PhoneHistoryView: View {
         let grouped = Dictionary(grouping: store.historyTasks) {
             calendar.startOfDay(for: $0.completedAt ?? $0.updatedAt)
         }
-        return grouped.keys.sorted(by: >).map { DayGroup(day: $0, tasks: grouped[$0] ?? []) }
+        let notes = Dictionary(grouping: store.state.notes.filter { !$0.deleted }) {
+            calendar.startOfDay(for: $0.createdAt)
+        }
+        return Set(grouped.keys).union(notes.keys).sorted(by: >).map {
+            DayGroup(day: $0, tasks: grouped[$0] ?? [], notes: (notes[$0] ?? []).sorted { $0.createdAt < $1.createdAt })
+        }
     }
 
     var body: some View {
         NavigationStack {
             Group {
-                if store.historyTasks.isEmpty {
+                if groups.isEmpty {
                     ContentUnavailableView {
                         Label("履歴はまだありません", systemImage: "clock")
                     } description: {
@@ -31,6 +37,16 @@ struct PhoneHistoryView: View {
                     List {
                         ForEach(groups) { group in
                             Section(group.day.formatted(.dateTime.month().day().weekday())) {
+                                ForEach(group.notes) { note in
+                                    Label {
+                                        Text(note.text)
+                                    } icon: {
+                                        Text(DurationFormatter.clock(note.createdAt))
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .labelStyle(NoteLabelStyle())
+                                }
                                 ForEach(group.tasks) { task in
                                     HistoryRow(task: task)
                                 }
@@ -82,6 +98,19 @@ private struct HistoryRow: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
+        }
+    }
+}
+
+/// 時刻を左、メモを右に並べる
+private struct NoteLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            configuration.icon
+            Image(systemName: "square.and.pencil")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            configuration.title
         }
     }
 }

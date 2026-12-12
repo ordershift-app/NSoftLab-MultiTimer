@@ -57,6 +57,10 @@ enum ScreenshotMode {
         openTask.note = "経過表まで"
         // 4 時間前に始めた勤務（あと 4 時間で終わる）
         state.shift = ShiftSession(start: now.addingTimeInterval(-4 * 3600), end: now.addingTimeInterval(4 * 3600))
+        state.notes = [
+            ShiftNote(text: "15時に38.2℃、医師に報告済み", createdAt: now.addingTimeInterval(-3 * 3600)),
+            ShiftNote(text: "夕食は半量。家族の面会は19時予定", createdAt: now.addingTimeInterval(-50 * 60)),
+        ]
 
         state.tasks = [
             openTask,

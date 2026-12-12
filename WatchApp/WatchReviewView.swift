@@ -36,6 +36,27 @@ struct WatchReviewView: View {
                     }
                 }
 
+                Section("メモ \(review.notes.count)件") {
+                    ForEach(review.notes) { note in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(note.text).lineLimit(3)
+                            Text(DurationFormatter.clock(note.createdAt))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        .swipeActions {
+                            Button(role: .destructive) { store.deleteNote(note.id) } label: {
+                                Label("削除", systemImage: "trash")
+                            }
+                        }
+                    }
+                    NavigationLink {
+                        WatchNoteAddView()
+                    } label: {
+                        Label("メモを残す", systemImage: "square.and.pencil")
+                    }
+                }
+
                 Section("やったこと \(review.done.count)件") {
                     ForEach(review.done) { task in
                         HStack {
@@ -75,5 +96,33 @@ struct WatchShiftStartView: View {
             }
         }
         .navigationTitle("勤務を始める")
+    }
+}
+
+/// メモを残す（話して入力）
+struct WatchNoteAddView: View {
+    @EnvironmentObject private var store: TaskStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                TextField("気になったこと", text: $text)
+                    .focused($focused)
+                Text("個人が分かることは話さないでください")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Button("残す") {
+                    store.addNote(text)
+                    dismiss()
+                }
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .navigationTitle("メモ")
+        .onAppear { focused = true }
     }
 }

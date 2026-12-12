@@ -410,6 +410,37 @@ final class TaskStore: ObservableObject {
         commit()
     }
 
+    // MARK: - 勤務中のメモ
+
+    /// 気になったこと・特徴的だったことを時刻つきで残す
+    @discardableResult
+    func addNote(_ text: String) -> ShiftNote? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let note = ShiftNote(text: trimmed, createdAt: now())
+        state.notes.append(note)
+        commit()
+        return note
+    }
+
+    /// メモを書き直す（空にすると消す）
+    func updateNote(_ id: UUID, text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let index = state.notes.firstIndex(where: { $0.id == id && !$0.deleted }) else { return }
+        if trimmed.isEmpty { return deleteNote(id) }
+        guard state.notes[index].text != trimmed else { return }
+        state.notes[index].text = trimmed
+        state.notes[index].updatedAt = now()
+        commit()
+    }
+
+    func deleteNote(_ id: UUID) {
+        guard let index = state.notes.firstIndex(where: { $0.id == id && !$0.deleted }) else { return }
+        state.notes[index].deleted = true
+        state.notes[index].updatedAt = now()
+        commit()
+    }
+
     // MARK: - テンプレート（一括登録）
 
     func addTemplate(name: String, items: [TemplateItem]) throws {

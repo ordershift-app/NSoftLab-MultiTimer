@@ -148,6 +148,8 @@ struct AppState: Codable, Equatable, Sendable {
     /// いまの勤務（または直近の勤務）
     var shift: ShiftSession?
     var shiftUpdatedAt: Date = .distantPast
+    /// 勤務中のメモ（気になったこと・特徴的だったこと）
+    var notes: [ShiftNote] = []
 }
 
 extension AppState {
@@ -169,6 +171,7 @@ extension AppState {
         templatesUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .templatesUpdatedAt) ?? d.templatesUpdatedAt
         shift = try c.decodeIfPresent(ShiftSession.self, forKey: .shift)
         shiftUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .shiftUpdatedAt) ?? d.shiftUpdatedAt
+        notes = try c.decodeIfPresent([ShiftNote].self, forKey: .notes) ?? d.notes
     }
 
     /// もう一方の端末から届いたデータを取り込む。
@@ -192,6 +195,17 @@ extension AppState {
             schedulesByID[schedule.id] = schedule
         }
         schedules = schedulesByID.values.sorted {
+            if $0.createdAt != $1.createdAt { return $0.createdAt < $1.createdAt }
+            return $0.id.uuidString < $1.id.uuidString
+        }
+
+        var notesByID: [UUID: ShiftNote] = [:]
+        for note in notes { notesByID[note.id] = note }
+        for note in other.notes {
+            if let mine = notesByID[note.id], mine.updatedAt >= note.updatedAt { continue }
+            notesByID[note.id] = note
+        }
+        notes = notesByID.values.sorted {
             if $0.createdAt != $1.createdAt { return $0.createdAt < $1.createdAt }
             return $0.id.uuidString < $1.id.uuidString
         }
@@ -228,12 +242,14 @@ extension AppState {
         guard let days = retentionDays else { return }
         let limit = now.addingTimeInterval(-Double(days) * 24 * 60 * 60)
         tasks.removeAll { !$0.isActive && ($0.completedAt ?? $0.updatedAt) < limit }
+        notes.removeAll { $0.createdAt < limit }
     }
 
     /// 元に戻すで消したタスクの印を 1 日たったら消す（無料・有料に関係なく）
     mutating func pruneRemoved(now: Date) {
         let limit = now.addingTimeInterval(-24 * 60 * 60)
         tasks.removeAll { $0.status == .removed && $0.updatedAt < limit }
+        notes.removeAll { $0.deleted && $0.updatedAt < limit }
     }
 
     /// 同期で送る分。履歴が増えても送信量が膨らまないよう、未完了と直近 1 日の更新だけにする。
@@ -241,6 +257,7 @@ extension AppState {
         var copy = self
         let limit = now.addingTimeInterval(-24 * 60 * 60)
         copy.tasks = tasks.filter { $0.isActive || $0.updatedAt >= limit }
+        copy.notes = notes.filter { $0.updatedAt >= limit }
         return copy
     }
 }

@@ -6,6 +6,10 @@ struct PhoneReviewView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var shiftEnd = PhoneReviewView.defaultShiftEnd()
     @State private var showStart = false
+    @State private var newNote = ""
+    @State private var editing: ShiftNote?
+    @State private var editText = ""
+    @FocusState private var noteFocused: Bool
 
     var body: some View {
         NavigationStack {
@@ -33,6 +37,39 @@ struct PhoneReviewView: View {
                         if !review.remaining.isEmpty {
                             Text("終わっていれば左にスワイプして完了。続きを頼むものは申し送りへ。")
                         }
+                    }
+
+                    Section {
+                        ForEach(review.notes) { note in
+                            Button {
+                                editText = note.text
+                                editing = note
+                            } label: {
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text(DurationFormatter.clock(note.createdAt))
+                                        .font(.subheadline.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                    Text(note.text)
+                                        .foregroundStyle(.primary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .swipeActions {
+                                Button("削除", role: .destructive) { store.deleteNote(note.id) }
+                            }
+                        }
+                        HStack {
+                            TextField("気になったこと・特徴的だったこと", text: $newNote, axis: .vertical)
+                                .focused($noteFocused)
+                                .submitLabel(.done)
+                                .onSubmit(addNote)
+                            Button("追加", action: addNote)
+                                .disabled(newNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                    } header: {
+                        Text("メモ（\(review.notes.count)件）")
+                    } footer: {
+                        Text("いまの時刻をつけて残し、申し送りの文章にも入ります。患者さんの名前など、個人が分かることは書かないでください。")
                     }
 
                     if !review.upcoming.isEmpty {
@@ -64,6 +101,23 @@ struct PhoneReviewView: View {
                 }
             }
             .themedListBackground()
+            .alert("メモを直す", isPresented: Binding(
+                get: { editing != nil },
+                set: { if !$0 { editing = nil } }
+            )) {
+                TextField("メモ", text: $editText)
+                Button("保存") {
+                    if let editing { store.updateNote(editing.id, text: editText) }
+                    editing = nil
+                }
+                Button("削除", role: .destructive) {
+                    if let editing { store.deleteNote(editing.id) }
+                    editing = nil
+                }
+                Button("やめる", role: .cancel) { editing = nil }
+            } message: {
+                if let editing { Text("\(DurationFormatter.clock(editing.createdAt)) のメモ") }
+            }
             .navigationTitle("申し送り前の確認")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -97,6 +151,13 @@ struct PhoneReviewView: View {
                  ? "勤務が終わる\(store.state.settings.shiftEndReminderMinutes)分前に「申し送り前の確認」をお知らせします。やりかけの知らせは勤務の終わりで止まります。"
                  : "勤務を始めると、その時刻からの「やったこと」をまとめ、終わる前にお知らせします。始めていなければ今日の0時から数えます。")
         }
+    }
+
+    private func addNote() {
+        if store.addNote(newNote) != nil {
+            newNote = ""
+        }
+        noteFocused = false
     }
 
     /// 9 時間後を 30 分単位に丸めた時刻
