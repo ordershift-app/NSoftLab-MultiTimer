@@ -21,12 +21,12 @@ struct AddTaskIntent: AppIntent {
         // 日付や午前・午後を推測したときは、確かめずに登録しない
         if parsed.contains(where: \.needsConfirmation) {
             let lines = parsed.map { "\($0.title)：\($0.specText)" }.joined(separator: "、")
-            #if os(iOS)
-            try await requestConfirmation(dialog: IntentDialog("\(lines) で登録しますか？"))
-            #else
-            // watchOS 10 には確認の仕組みがないため、推測を含むときは登録せずに伝える
-            return .result(dialog: IntentDialog("\(lines) と読み取りました。日時を確かめるため、アプリの音声登録から登録してください"))
-            #endif
+            if #available(iOS 18.0, watchOS 11.0, *) {
+                try await requestConfirmation(dialog: IntentDialog("\(lines) で登録しますか？"))
+            } else {
+                // 古い OS には確認の仕組みがないため、推測を含むときは登録せずに伝える
+                return .result(dialog: IntentDialog("\(lines) と読み取りました。日時を確かめるため、アプリの音声登録から登録してください"))
+            }
         }
         let added = try AppEnvironment.shared.store.addParsed(parsed)
         let summary = zip(added, parsed).map { "\($0.title)（\($1.specText)）" }.joined(separator: "、")
