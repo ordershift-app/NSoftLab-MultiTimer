@@ -7,8 +7,8 @@ private struct FocusedTask: Identifiable {
 /// 未完了タスク一覧：時間を過ぎたものを上に、進行中を予定時刻順に
 struct PhoneTasksView: View {
     @EnvironmentObject private var store: TaskStore
-    @State private var showAdd = false
-    @State private var addMode: PhoneAddTaskView.Mode = .duration
+    /// 開いている登録画面の方法（nil は閉じている）
+    @State private var addSheet: PhoneAddTaskView.Mode?
     @State private var focused: FocusedTask?
     @State private var showCustomPause = false
 
@@ -50,16 +50,15 @@ struct PhoneTasksView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        addMode = .duration
-                        showAdd = true
+                        addSheet = .duration
                     } label: {
                         Image(systemName: "plus")
                     }
                     .accessibilityLabel("タスクを登録")
                 }
             }
-            .sheet(isPresented: $showAdd) {
-                PhoneAddTaskView(initialMode: addMode)
+            .sheet(item: $addSheet) { mode in
+                PhoneAddTaskView(initialMode: mode)
             }
             .sheet(isPresented: $showCustomPause) {
                 PhoneCustomPauseView()
@@ -74,10 +73,9 @@ struct PhoneTasksView: View {
             // 画面写真用の起動オプション
             switch ScreenshotMode.screen {
             case "add":
-                showAdd = true
+                addSheet = .duration
             case "voiceAdd":
-                addMode = .voice
-                showAdd = true
+                addSheet = .voice
             case "detail":
                 store.focusedTaskID = store.activeTasks.first?.id
             default:
@@ -91,15 +89,13 @@ struct PhoneTasksView: View {
         }
         .onAppear {
             if store.route == .voice {
-                addMode = .voice
-                showAdd = true
+                addSheet = .voice
                 store.route = nil
             }
         }
         .onChange(of: store.route) { _, route in
             if route == .voice {
-                addMode = .voice
-                showAdd = true
+                addSheet = .voice
                 store.route = nil
             }
         }
