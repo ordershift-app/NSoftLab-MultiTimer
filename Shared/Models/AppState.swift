@@ -25,6 +25,8 @@ struct AppSettings: Codable, Equatable, Sendable {
     var shiftEndReminderMinutes = 30
     /// iPhone のロック画面・ダイナミックアイランドに、やりかけを出し続ける
     var liveActivityEnabled = true
+    /// 職種（追加画面の「よく使う項目」を切り替える）
+    var occupation: Occupation = .nurse
     /// 文字盤でタスク名を隠す（「次のタスク」とだけ出す）
     var hideTaskNamesOnWatchFace = false
 
@@ -114,6 +116,7 @@ extension AppSettings {
         nudgeQuietEndHour = try c.decodeIfPresent(Int.self, forKey: .nudgeQuietEndHour) ?? d.nudgeQuietEndHour
         shiftEndReminderMinutes = try c.decodeIfPresent(Int.self, forKey: .shiftEndReminderMinutes) ?? d.shiftEndReminderMinutes
         liveActivityEnabled = try c.decodeIfPresent(Bool.self, forKey: .liveActivityEnabled) ?? d.liveActivityEnabled
+        occupation = (try? c.decodeIfPresent(Occupation.self, forKey: .occupation)) ?? d.occupation
         hideTaskNamesOnWatchFace = try c.decodeIfPresent(Bool.self, forKey: .hideTaskNamesOnWatchFace) ?? d.hideTaskNamesOnWatchFace
         morningSummaryEnabled = try c.decodeIfPresent(Bool.self, forKey: .morningSummaryEnabled) ?? d.morningSummaryEnabled
         morningSummaryHour = try c.decodeIfPresent(Int.self, forKey: .morningSummaryHour) ?? d.morningSummaryHour

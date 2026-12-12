@@ -312,6 +312,20 @@ final class FavoriteSuggestionTests: XCTestCase {
         XCTAssertFalse(Favorite.suggestions.contains("確認"), "何の確認か分からない名前は入れない")
         XCTAssertTrue(Favorite.defaults.isEmpty, "最初から無料版の上限を埋めない")
     }
+
+    func testEachOccupationHasTenDistinctSuggestions() {
+        for occupation in Occupation.allCases {
+            XCTAssertEqual(occupation.suggestions.count, 10, occupation.label)
+            XCTAssertEqual(Set(occupation.suggestions).count, 10, occupation.label)
+        }
+        XCTAssertEqual(AppSettings().occupation, .nurse, "最初は看護")
+    }
+
+    func testOldSettingsDecodeAsNurse() throws {
+        let data = Data(#"{"tasks":[],"settings":{"snoozeMinutes":5}}"#.utf8)
+        let state = try JSONDecoder().decode(AppState.self, from: data)
+        XCTAssertEqual(state.settings.occupation, .nurse)
+    }
 }
 
 final class DurationFormatterTests: XCTestCase {

@@ -176,13 +176,28 @@ struct FavoriteEditView: View {
                 }
                 if original == nil {
                     Section {
-                        SuggestionGrid(selected: title, existing: Set(store.state.favorites.map(\.title))) { name in
+                        Picker("職種", selection: Binding(
+                            get: { store.state.settings.occupation },
+                            set: { value in
+                                var settings = store.state.settings
+                                settings.occupation = value
+                                store.updateSettings(settings)
+                            }
+                        )) {
+                            ForEach(Occupation.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        SuggestionGrid(
+                            names: store.state.settings.occupation.suggestions,
+                            selected: title,
+                            existing: Set(store.state.favorites.map(\.title))
+                        ) { name in
                             title = name
                         }
                     } header: {
                         Text("よく使う項目から選ぶ")
                     } footer: {
-                        Text("選ぶと名前に入ります。時間はご自身の業務に合わせて決めてください。")
+                        Text("選ぶと名前に入ります。時間はご自身の業務に合わせて決めてください。職種は候補を切り替えるだけで、使える機能は同じです。")
                     }
                 }
                 Section("時間") {
@@ -259,13 +274,14 @@ struct FavoriteEditView: View {
 
 /// よく使う項目を並べたボタン。すでにお気に入りにあるものには印をつける
 private struct SuggestionGrid: View {
+    let names: [String]
     let selected: String
     let existing: Set<String>
     let pick: (String) -> Void
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
-            ForEach(Favorite.suggestions, id: \.self) { name in
+            ForEach(names, id: \.self) { name in
                 Button {
                     pick(name)
                 } label: {
