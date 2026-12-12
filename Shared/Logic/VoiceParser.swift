@@ -9,6 +9,8 @@ struct ParsedTask: Equatable, Sendable {
         case at(hour: Int, minute: Int)
         /// 日付まで決まった日時（「明日の午前10時」「12月25日の午後2時」）
         case on(Date)
+        /// 時間を決めない「やりかけ」（「点滴確認」とだけ言ったとき）
+        case open
     }
 
     var title: String
@@ -28,6 +30,8 @@ struct ParsedTask: Equatable, Sendable {
             return String(format: "%d:%02d", hour, minute)
         case .on(let date):
             return DurationFormatter.dayClock(date)
+        case .open:
+            return "やりかけ（時間なし）"
         }
     }
 }
@@ -89,7 +93,12 @@ enum VoiceParser {
                 index += 1
             }
         }
-        guard !tokens.isEmpty else { return [] }
+        // 時間の言葉がなければ、言ったこと全部を「やりかけ」にする（「点滴確認、訪室」なら 2 件）
+        guard !tokens.isEmpty else {
+            return components(text, followsTime: false).map {
+                ParsedTask(title: $0, spec: .open, dueDate: now)
+            }
+        }
 
         // 2. 時間と時間のあいだの文字をタスク名の候補にする
         var parts: [[String]] = []
@@ -134,6 +143,8 @@ enum VoiceParser {
             return calendar.date(byAdding: .day, value: 1, to: today) ?? today
         case .on(let date):
             return date
+        case .open:
+            return now
         }
     }
 

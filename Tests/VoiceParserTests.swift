@@ -95,9 +95,13 @@ final class VoiceParserTests: XCTestCase {
         XCTAssertEqual(result.first?.spec, .after(600))
     }
 
-    func testNoTimeReturnsEmpty() {
-        XCTAssertTrue(parse("ただのメモ").isEmpty)
+    func testNoTimeBecomesOpenTask() {
+        let result = parse("点滴確認")
+        XCTAssertEqual(result.map(\.title), ["点滴確認"])
+        XCTAssertEqual(result.first?.spec, .open)
+        XCTAssertEqual(parse("点滴確認、訪室").map(\.title), ["点滴確認", "訪室"])
         XCTAssertTrue(parse("").isEmpty)
+        XCTAssertTrue(parse("、").isEmpty)
     }
 
     func testMissingTitleUsesDefault() {

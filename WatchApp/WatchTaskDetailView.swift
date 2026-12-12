@@ -19,6 +19,14 @@ struct WatchTaskDetailView: View {
                             Label(task.status == .completed ? "完了済み" : "取り消し済み",
                                   systemImage: "checkmark.circle")
                                 .foregroundStyle(.secondary)
+                        } else if task.isOpenEnded {
+                            Text("やりかけ")
+                                .font(.headline)
+                                .foregroundStyle(.tint)
+                            Text("終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                         } else if task.isOverdue(at: context.date) {
                             Text("まだ完了していません")
                                 .foregroundStyle(Theme.overdue)

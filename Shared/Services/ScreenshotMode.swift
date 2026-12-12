@@ -51,7 +51,12 @@ enum ScreenshotMode {
             return item
         }
 
+        // 時間を決めない「やりかけ」
+        var openTask = task("記録", dueIn: -8 * 60, createdAgo: 8 * 60)
+        openTask.openEnded = true
+
         state.tasks = [
+            openTask,
             task("巡回", dueIn: -3 * 60, createdAgo: 60 * 60),
             task("訪室", dueIn: 4 * 60 + 21, createdAgo: 39),
             task("点滴確認", dueIn: 12 * 60 + 35, createdAgo: 17 * 60 + 25),

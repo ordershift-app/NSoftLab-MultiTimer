@@ -68,6 +68,8 @@ struct PhoneSettingsView: View {
                 }
 
                 Section {
+                    Stepper("やりかけを知らせる間隔：\(store.state.settings.nudgeIntervalMinutes)分",
+                            value: settingBinding(\.nudgeIntervalMinutes), in: 5...120, step: 5)
                     Stepper("再通知の間隔：\(store.state.settings.renotifyIntervalMinutes)分",
                             value: settingBinding(\.renotifyIntervalMinutes), in: 1...30)
                     Stepper("再通知の回数：\(store.state.settings.renotifyCount)回",
@@ -77,7 +79,7 @@ struct PhoneSettingsView: View {
                 } header: {
                     Text("通知")
                 } footer: {
-                    Text("完了するまで、間隔をあけて自動で知らせ直します。一時的に止めたいときは「タスク」画面の左上のベルから止められます（最長12時間）。")
+                    Text("時間なしの「やりかけ」は、完了するまで上の間隔で知らせます。時間ありのタスクは、完了するまで再通知の間隔で知らせ直します。一時的に止めたいときは「タスク」画面の左上のベルから止められます（最長12時間）。")
                 }
 
                 Section {

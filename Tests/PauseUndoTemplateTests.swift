@@ -373,3 +373,86 @@ final class CalendarSyncTests: XCTestCase {
         _ = clock
     }
 }
+
+
+/// 時間を決めない「やりかけ」
+@MainActor
+final class OpenTaskTests: XCTestCase {
+    private var clock = Date(timeIntervalSince1970: 1_800_000_000)
+    private var notifier: RecordingNotifier!
+
+    private func makeStore() -> TaskStore {
+        notifier = RecordingNotifier()
+        return TaskStore(storage: MemoryStorage(), notifier: notifier, now: { [unowned self] in self.clock })
+    }
+
+    func testVoiceWithoutTimeRegistersOpenTask() throws {
+        let store = makeStore()
+        let added = try store.addParsed(VoiceParser.parse("点滴確認", now: clock))
+        XCTAssertEqual(added.first?.isOpenEnded, true)
+        XCTAssertEqual(store.openTasks.map(\.title), ["点滴確認"])
+        clock = clock.addingTimeInterval(3 * 3600)
+        XCTAssertTrue(store.overdueTasks(at: clock).isEmpty, "時間がないので期限超過にはならない")
+        XCTAssertTrue(store.upcomingTasks(at: clock).isEmpty)
+    }
+
+    func testNudgesEveryInterval() throws {
+        let store = makeStore()
+        try store.addOpenTask(title: "点滴確認")
+        let nudges = notifier.lastPlan.filter { $0.kind == .nudge }
+        XCTAssertEqual(nudges.count, NotificationPlanner.nudgeSlots)
+        XCTAssertEqual(nudges.first?.fireDate, clock.addingTimeInterval(20 * 60), "既定は 20 分おき")
+        XCTAssertEqual(nudges[1].fireDate, clock.addingTimeInterval(40 * 60))
+        XCTAssertEqual(nudges.first?.title, "やりかけ：点滴確認")
+        XCTAssertTrue(notifier.lastTaskTitles.isEmpty, "やりかけに時刻の通知は作らない")
+    }
+
+    func testManyOpenTasksShareOneNudge() throws {
+        let store = makeStore()
+        try store.addOpenTask(title: "点滴確認")
+        clock = clock.addingTimeInterval(60)
+        try store.addOpenTask(title: "記録")
+        let nudges = notifier.lastPlan.filter { $0.kind == .nudge }
+        XCTAssertEqual(Set(nudges.map(\.fireDate)).count, nudges.count, "同じ時刻に 2 回鳴らさない")
+        XCTAssertEqual(nudges.first?.title, "やりかけ：点滴確認", "いちばん古いものの名前")
+        XCTAssertEqual(nudges.first?.body, "ほかに1件のやりかけがあります")
+    }
+
+    func testCompletingStopsNudges() throws {
+        let store = makeStore()
+        let task = try store.addOpenTask(title: "点滴確認")
+        store.complete(task.id)
+        XCTAssertTrue(notifier.lastPlan.filter { $0.kind == .nudge }.isEmpty)
+    }
+
+    func testNoNudgeWhilePaused() throws {
+        let store = makeStore()
+        try store.addOpenTask(title: "点滴確認")
+        store.pauseNotifications(minutes: 60)
+        let nudges = notifier.lastPlan.filter { $0.kind == .nudge }
+        XCTAssertTrue(nudges.allSatisfy { $0.fireDate >= clock.addingTimeInterval(3600) })
+    }
+
+    func testSettingATimeMakesItTimed() throws {
+        let store = makeStore()
+        let task = try store.addOpenTask(title: "点滴確認")
+        try store.changeDueDate(task.id, to: clock.addingTimeInterval(1800))
+        XCTAssertEqual(store.task(id: task.id)?.isOpenEnded, false)
+        XCTAssertEqual(notifier.lastTaskTitles, ["点滴確認"])
+    }
+
+    func testNudgeIntervalSetting() throws {
+        let store = makeStore()
+        var settings = store.state.settings
+        settings.nudgeIntervalMinutes = 30
+        store.updateSettings(settings)
+        try store.addOpenTask(title: "巡回")
+        XCTAssertEqual(notifier.lastPlan.first { $0.kind == .nudge }?.fireDate, clock.addingTimeInterval(30 * 60))
+    }
+
+    func testOpenTaskCountsTowardFreeLimit() throws {
+        let store = makeStore()
+        for i in 0..<PlanLimits.freeMaxActiveTasks { try store.addOpenTask(title: "やりかけ\(i)") }
+        XCTAssertThrowsError(try store.addOpenTask(title: "もう1件"))
+    }
+}

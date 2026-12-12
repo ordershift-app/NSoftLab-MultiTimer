@@ -103,11 +103,16 @@ final class TaskStore: ObservableObject {
 
     /// 時間を過ぎても完了していないタスク
     func overdueTasks(at date: Date) -> [TaskItem] {
-        activeTasks.filter { $0.dueDate <= date }
+        activeTasks.filter { $0.isOverdue(at: date) }
     }
 
     func upcomingTasks(at date: Date) -> [TaskItem] {
-        activeTasks.filter { $0.dueDate > date }
+        activeTasks.filter { !$0.isOpenEnded && $0.dueDate > date }
+    }
+
+    /// 時間を決めない「やりかけ」（古い順）
+    var openTasks: [TaskItem] {
+        state.tasks.filter { $0.isActive && $0.isOpenEnded }.sorted { $0.createdAt < $1.createdAt }
     }
 
     /// 完了・取り消し済み（新しい順）
@@ -138,13 +143,20 @@ final class TaskStore: ObservableObject {
     /// まとめて登録する。無料版の上限を超える場合は 1 件も登録しない。
     @discardableResult
     func addTasks(_ items: [(title: String, dueDate: Date)]) throws -> [TaskItem] {
-        try addTasks(items, templateID: nil)
+        try addTasks(items.map { (title: $0.title, dueDate: Optional($0.dueDate)) }, templateID: nil)
     }
 
-    private func addTasks(_ items: [(title: String, dueDate: Date)], templateID: UUID?) throws -> [TaskItem] {
+    /// 時間を決めない「やりかけ」を登録する。完了するまで、ときどき手首に知らせる。
+    @discardableResult
+    func addOpenTask(title: String) throws -> TaskItem {
+        try addTasks([(title: title, dueDate: nil)], templateID: nil)[0]
+    }
+
+    /// dueDate が nil のものは「やりかけ」として登録する
+    private func addTasks(_ items: [(title: String, dueDate: Date?)], templateID: UUID?) throws -> [TaskItem] {
         guard !items.isEmpty else { throw TaskError.nothingRecognized }
         let current = now()
-        guard items.allSatisfy({ $0.dueDate > current }) else { throw TaskError.pastDate }
+        guard items.allSatisfy({ ($0.dueDate ?? .distantFuture) > current }) else { throw TaskError.pastDate }
         if let max = limits.maxActiveTasks {
             let active = state.tasks.filter(\.isActive).count
             guard active + items.count <= max else {
@@ -155,8 +167,9 @@ final class TaskStore: ObservableObject {
             }
         }
         let newTasks = items.map { item -> TaskItem in
-            var task = TaskItem(title: Self.normalizedTitle(item.title), dueDate: item.dueDate, createdAt: current)
+            var task = TaskItem(title: Self.normalizedTitle(item.title), dueDate: item.dueDate ?? current, createdAt: current)
             task.templateID = templateID
+            if item.dueDate == nil { task.openEnded = true }
             return task
         }
         recordUndo(newTasks.count > 1 ? "\(newTasks.count)件を登録しました" : "登録しました", taskIDs: newTasks.map(\.id))
@@ -169,9 +182,10 @@ final class TaskStore: ObservableObject {
     @discardableResult
     func addParsed(_ parsed: [ParsedTask]) throws -> [TaskItem] {
         let current = now()
-        return try addTasks(parsed.map {
-            (title: $0.title, dueDate: VoiceParser.dueDate(for: $0.spec, now: current, calendar: calendar))
-        })
+        return try addTasks(parsed.map { item -> (title: String, dueDate: Date?) in
+            if item.spec == .open { return (item.title, nil) }
+            return (item.title, VoiceParser.dueDate(for: item.spec, now: current, calendar: calendar))
+        }, templateID: nil)
     }
 
     /// 繰り返し登録（有料版）。例：2時間ごとに 4 回
@@ -218,6 +232,8 @@ final class TaskStore: ObservableObject {
         updateActiveTask(id, undoMessage: "\(minutes)分後にしました") { task, current in
             task.dueDate = current.addingTimeInterval(Double(minutes) * 60)
             task.snoozeCount += 1
+            // やりかけは「あとで通知」の時刻に知らせる時間つきのタスクになる
+            task.openEnded = nil
         }
     }
 
@@ -234,6 +250,7 @@ final class TaskStore: ObservableObject {
         guard date > now() else { throw TaskError.pastDate }
         updateActiveTask(id, undoMessage: "時刻を変えました") { task, _ in
             task.dueDate = date
+            task.openEnded = nil
         }
     }
 
@@ -404,7 +421,7 @@ final class TaskStore: ObservableObject {
             }
             if recent { throw TaskError.templateRecentlyStarted }
         }
-        let items = template.items.map { item -> (title: String, dueDate: Date) in
+        let items = template.items.map { item -> (title: String, dueDate: Date?) in
             switch item.timing {
             case .after(let seconds):
                 // 「すぐ」は 1 秒後（過去の時刻では登録できないため）

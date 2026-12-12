@@ -70,12 +70,12 @@ struct PhoneAddTaskView: View {
 
                 case .voice:
                     Section {
-                        TextField("例：点滴確認30分後、訪室5分後、12時35分に巡回", text: $voiceText, axis: .vertical)
+                        TextField("例：点滴確認（時間なし）／訪室5分後、12時35分に巡回", text: $voiceText, axis: .vertical)
                             .lineLimit(3...6)
                     } header: {
                         Text("話す・書く")
                     } footer: {
-                        Text("キーボードのマイクで話すと入力できます。「、」で区切ると何件でもまとめて登録できます。")
+                        Text("キーボードのマイクで話すと入力できます。時間を言わなければ「やりかけ」として、終わるまでときどき知らせます。「、」で区切ると何件でもまとめて登録できます。")
                     }
                     if !voiceText.isEmpty {
                         Section("認識結果") {

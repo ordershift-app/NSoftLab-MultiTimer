@@ -13,7 +13,7 @@ struct WatchVoiceAddView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 // タップすると音声入力（音声入力・手書き・キーボード）が開く
-                TextField("例：点滴確認、30分後", text: $text)
+                TextField("例：点滴確認／点滴確認、30分後", text: $text)
                     .focused($inputFocused)
                     .onChange(of: text) { _, newValue in
                         parsed = VoiceParser.parse(newValue)

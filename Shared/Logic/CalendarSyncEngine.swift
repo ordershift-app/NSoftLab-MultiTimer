@@ -59,7 +59,7 @@ enum CalendarSyncEngine {
 
     /// このタスクを書き出すか。タスクごとの指定があればそれを優先する。
     static func shouldExport(_ task: TaskItem, mode: CalendarExportMode, now: Date, calendar: Calendar) -> Bool {
-        guard task.isActive, task.importedFromCalendar != true else { return false }
+        guard task.isActive, !task.isOpenEnded, task.importedFromCalendar != true else { return false }
         if let explicit = task.calendarExport { return explicit }
         switch mode {
         case .off:

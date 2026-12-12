@@ -5,6 +5,8 @@ struct PlannedNotification: Equatable, Sendable {
     enum Kind: String, Sendable {
         /// タスクの予定時刻・再通知（「完了」「あとで通知」ボタンつき）
         case task
+        /// やりかけ（時間なし）を思い出させる、ときどきの知らせ（「完了」ボタンつき）
+        case nudge
         /// 一時停止が終わったときのまとめ
         case resumeSummary
         /// 朝の予定まとめ
@@ -26,6 +28,8 @@ enum NotificationPlanner {
     static let maxPending = 60
     /// 朝のまとめを何日先まで予約するか
     static let morningSummaryDays = 7
+    /// やりかけの知らせを何回分先まで予約するか（アプリを開くたびに予約し直す）
+    static let nudgeSlots = 24
 
     struct Input {
         /// この端末が鳴らすタスク（この端末で登録した未完了タスク）
@@ -53,8 +57,8 @@ enum NotificationPlanner {
         let repeats = max(0, settings.renotifyCount)
         let pauseUntil = input.pauseUntil.flatMap { $0 > now ? $0 : nil }
 
-        // 1. タスクの通知と再通知
-        for task in input.ownTasks where task.isActive {
+        // 1. タスクの通知と再通知（やりかけは 2. で）
+        for task in input.ownTasks where task.isActive && !task.isOpenEnded {
             // 一時停止中に予定時刻が来たタスクは個別には鳴らさず、再開時のまとめに入れる
             // （再開した瞬間に過去の通知が一気に鳴らないように）
             if let pauseUntil, task.dueDate < pauseUntil { continue }
@@ -71,6 +75,9 @@ enum NotificationPlanner {
                 ))
             }
         }
+
+        // 1-2. やりかけ：間隔ごとに 1 回、いちばん古いものの名前と件数を知らせる
+        result += nudges(input, pauseUntil: pauseUntil)
 
         // 2. 一時停止明けのまとめ（未完了が残っていそうなときだけ 1 回）
         if let pauseUntil, input.sendsResumeSummary {
@@ -96,6 +103,45 @@ enum NotificationPlanner {
         return Array(result.sorted { $0.fireDate < $1.fireDate }.prefix(maxPending))
     }
 
+    /// やりかけの知らせ。いちばん早く数えはじめたものから間隔ごとに 1 回ずつ。
+    /// 何件あっても 1 回の知らせにまとめる（件数が増えても手首が何度も鳴らないように）。
+    private static func nudges(_ input: Input, pauseUntil: Date?) -> [PlannedNotification] {
+        let open = input.ownTasks.filter { $0.isActive && $0.isOpenEnded }
+        guard !open.isEmpty else { return [] }
+        let interval = Double(max(1, input.settings.nudgeIntervalMinutes) * 60)
+        // 名前に出すのは、いちばん古いやりかけ
+        let oldest = open.min { $0.createdAt < $1.createdAt }!
+        guard let base = open.map(\.dueDate).min() else { return [] }
+
+        var slot = base.addingTimeInterval(interval)
+        if slot <= input.now {
+            let passed = ceil(input.now.timeIntervalSince(base) / interval)
+            slot = base.addingTimeInterval(max(1, passed) * interval)
+            if slot <= input.now { slot = slot.addingTimeInterval(interval) }
+        }
+        var result: [PlannedNotification] = []
+        var count = 0
+        while count < nudgeSlots {
+            defer { slot = slot.addingTimeInterval(interval) }
+            // 一時停止中は鳴らさない（再開のまとめに任せる）
+            if let pauseUntil, slot < pauseUntil { continue }
+            count += 1
+            // 知らせる時点でまだ数えはじめていないもの（あとで通知の途中）は数えない
+            let due = open.filter { $0.dueDate < slot }
+            guard !due.isEmpty else { continue }
+            let named = due.min { $0.createdAt < $1.createdAt } ?? oldest
+            result.append(PlannedNotification(
+                id: "nudge-\(Int(slot.timeIntervalSince1970))",
+                kind: .nudge,
+                fireDate: slot,
+                title: "やりかけ：\(named.title)",
+                body: due.count > 1 ? "ほかに\(due.count - 1)件のやりかけがあります" : "終わったら「完了」を押してください",
+                taskID: named.id
+            ))
+        }
+        return result
+    }
+
     /// 朝のまとめ。件数は予約した時点で分かっている内容で数える。
     /// 2 日目以降の分は、そのあとの登録・完了で変わることがあるので「○日時点」と添える
     /// （アプリが起動するたびに予約し直すので、ふだんは最新の件数になる）。
@@ -113,13 +159,18 @@ enum NotificationPlanner {
                   let nextDay = cal.date(byAdding: .day, value: 1, to: day)
             else { continue }
 
-            let todayCount = input.allActiveTasks.filter { $0.dueDate >= day && $0.dueDate < nextDay }.count
+            let timed = input.allActiveTasks.filter { !$0.isOpenEnded }
+            let openCount = input.allActiveTasks.count - timed.count
+            let todayCount = timed.filter { $0.dueDate >= day && $0.dueDate < nextDay }.count
                 + (input.plannedCountByDay[day] ?? 0)
             // 前の日から繰り越した未完了（今日の分は「本日の予定」に数える）
-            let overdueCount = input.allActiveTasks.filter { $0.dueDate < day }.count
+            let overdueCount = timed.filter { $0.dueDate < day }.count
             var body = todayCount > 0 ? "本日の予定は\(todayCount)件です。" : "本日の予定はありません。"
             if overdueCount > 0 {
                 body += "期限を過ぎた未完了タスクが\(overdueCount)件あります。"
+            }
+            if openCount > 0 {
+                body += "やりかけが\(openCount)件あります。"
             }
             if !isFirst {
                 body += "（\(DurationFormatter.monthDay(input.now)) 時点の件数）"

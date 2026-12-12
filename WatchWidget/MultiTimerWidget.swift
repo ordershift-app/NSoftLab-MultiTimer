@@ -19,6 +19,7 @@ struct TaskEntry: TimelineEntry {
     let overdueCount: Int
     let pauseUntil: Date?
     let hideNames: Bool
+    var openCount = 0
 
     var isPaused: Bool {
         guard let pauseUntil else { return false }
@@ -27,13 +28,16 @@ struct TaskEntry: TimelineEntry {
 
     var nextIsOverdue: Bool {
         guard let next else { return false }
-        return next.dueDate <= date
+        return next.isOverdue(at: date)
     }
 
-    /// 名前を隠す設定のときは「次のタスク」とだけ出す
+    var nextIsOpen: Bool { next?.isOpenEnded == true }
+
+    /// 名前を隠す設定のときは「次のタスク」「やりかけ」とだけ出す
     var nextTitle: String {
         guard let next else { return "未完了なし" }
-        return hideNames ? "次のタスク" : next.title
+        if hideNames { return next.isOpenEnded ? "やりかけ" : "次のタスク" }
+        return next.isOpenEnded ? "やりかけ：\(next.title)" : next.title
     }
 
     /// 「未完了：3件」「期限超過：2件」「未完了なし」「通知停止中」
@@ -63,7 +67,7 @@ struct TaskTimelineProvider: TimelineProvider {
         let state = Self.loadState()
         let now = Date()
         // 予定時刻・一時停止の終わりごとに表示を切り替える（残り時間は Text のタイマーが自動で進める）
-        var changes = Self.active(state).map(\.dueDate).filter { $0 > now }
+        var changes = Self.active(state).filter { !$0.isOpenEnded }.map(\.dueDate).filter { $0 > now }
         if let until = state.pauseUntil, until > now { changes.append(until) }
         let upcoming = changes.sorted().prefix(20)
         let entries = ([now] + upcoming).map { Self.entry(at: $0, state: state) }
@@ -83,15 +87,18 @@ struct TaskTimelineProvider: TimelineProvider {
 
     static func entry(at date: Date, state: AppState) -> TaskEntry {
         let active = active(state)
-        let overdue = active.filter { $0.dueDate <= date }
-        let next = active.first { $0.dueDate > date } ?? overdue.first
+        let overdue = active.filter { $0.isOverdue(at: date) }
+        // 出す順：時間を過ぎたもの → いちばん古いやりかけ → 次に時間が来るもの
+        let oldestOpen = active.filter(\.isOpenEnded).min { $0.createdAt < $1.createdAt }
+        let next = overdue.first ?? oldestOpen ?? active.first(where: { !$0.isOpenEnded && $0.dueDate > date })
         return TaskEntry(
             date: date,
             next: next,
             activeCount: active.count,
             overdueCount: overdue.count,
             pauseUntil: state.pauseUntil,
-            hideNames: state.settings.hideTaskNamesOnWatchFace
+            hideNames: state.settings.hideTaskNamesOnWatchFace,
+            openCount: active.filter(\.isOpenEnded).count
         )
     }
 
@@ -195,6 +202,10 @@ struct CountWidgetView: View {
                     .font(.headline)
                 Text("期限超過：\(entry.overdueCount)件")
                     .foregroundStyle(entry.overdueCount > 0 ? Theme.overdue : .secondary)
+                if entry.openCount > 0 {
+                    Text("やりかけ：\(entry.openCount)件")
+                        .font(.caption2)
+                }
                 if entry.isPaused, let until = entry.pauseUntil {
                     Text("\(DurationFormatter.clock(until)) に再開")
                         .font(.caption2)
@@ -242,7 +253,10 @@ struct NextTaskWidgetView: View {
     @ViewBuilder
     private var remaining: some View {
         if let next = entry.next {
-            if entry.nextIsOverdue {
+            if entry.nextIsOpen {
+                Text("終わったら完了")
+                    .foregroundStyle(.secondary)
+            } else if entry.nextIsOverdue {
                 Text("期限超過")
                     .foregroundStyle(Theme.overdue)
             } else {
@@ -259,7 +273,7 @@ struct NextTaskWidgetView: View {
             Image(systemName: entry.nextIsOverdue ? "exclamationmark.circle" : "timer")
                 .font(.title3)
                 .widgetLabel {
-                    if let next = entry.next, !entry.nextIsOverdue {
+                    if let next = entry.next, !entry.nextIsOverdue, !entry.nextIsOpen {
                         Text(next.dueDate, style: .timer)
                     } else {
                         Text(entry.nextTitle)
@@ -267,7 +281,9 @@ struct NextTaskWidgetView: View {
                 }
         case .accessoryInline:
             if let next = entry.next {
-                if entry.nextIsOverdue {
+                if entry.nextIsOpen {
+                    Text(entry.nextTitle)
+                } else if entry.nextIsOverdue {
                     Text("\(entry.nextTitle) 期限超過")
                 } else {
                     Text("\(entry.nextTitle) ") + Text(next.dueDate, style: .timer)
@@ -282,8 +298,10 @@ struct NextTaskWidgetView: View {
                     .lineLimit(1)
                 if let next = entry.next {
                     HStack(spacing: 4) {
-                        Text(DurationFormatter.clock(next.dueDate))
-                            .foregroundStyle(.secondary)
+                        if !next.isOpenEnded {
+                            Text(DurationFormatter.clock(next.dueDate))
+                                .foregroundStyle(.secondary)
+                        }
                         remaining
                     }
                 }
@@ -297,7 +315,10 @@ struct NextTaskWidgetView: View {
         default:
             ZStack {
                 AccessoryWidgetBackground()
-                if let next = entry.next, !entry.nextIsOverdue {
+                if entry.nextIsOpen {
+                    Image(systemName: "hand.point.up.left.fill")
+                        .font(.title3)
+                } else if let next = entry.next, !entry.nextIsOverdue {
                     Text(next.dueDate, style: .timer)
                         .font(.caption2.monospacedDigit())
                         .multilineTextAlignment(.center)
@@ -317,8 +338,8 @@ struct NextTaskWidget: Widget {
         StaticConfiguration(kind: "MultiTimerWidget", provider: TaskTimelineProvider()) { entry in
             NextTaskWidgetView(entry: entry)
         }
-        .configurationDisplayName("次の予定")
-        .description("次のタスクの名前・時刻・残り時間")
+        .configurationDisplayName("やりかけ・次の予定")
+        .description("いちばん古いやりかけ、または次のタスクの名前・時刻・残り時間")
         .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner])
     }
 }

@@ -104,16 +104,17 @@ struct PhoneTasksView: View {
     @ViewBuilder
     private func list(now: Date) -> some View {
         let overdue = store.overdueTasks(at: now)
+        let open = store.openTasks
         let upcomingAll = store.upcomingTasks(at: now)
         // 24 時間以内は残り時間つきで「進行中」、それより先は日付つきで「これからの予定」
         let soonLimit = now.addingTimeInterval(24 * 60 * 60)
         let upcoming = upcomingAll.filter { $0.dueDate <= soonLimit }
         let later = upcomingAll.filter { $0.dueDate > soonLimit }
-        if overdue.isEmpty && upcomingAll.isEmpty {
+        if overdue.isEmpty && upcomingAll.isEmpty && open.isEmpty {
             ContentUnavailableView {
-                Label("タスクはありません", systemImage: "checkmark.circle")
+                Label("やりかけはありません", systemImage: "checkmark.circle")
             } description: {
-                Text("右上の＋か、お気に入りから登録できます")
+                Text("やろうと思ったら、右上の＋で「点滴確認」のように名前だけ登録。終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
             }
         } else {
             List {
@@ -125,6 +126,15 @@ struct PhoneTasksView: View {
                     } header: {
                         Text("未完了（時間を過ぎています）")
                             .foregroundStyle(Theme.overdue)
+                    }
+                }
+                if !open.isEmpty {
+                    Section {
+                        ForEach(open) { task in row(task, now: now) }
+                    } header: {
+                        Text("やりかけ")
+                    } footer: {
+                        Text("時間を決めずに登録したもの。終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
                     }
                 }
                 if !upcoming.isEmpty {
@@ -141,7 +151,7 @@ struct PhoneTasksView: View {
                     EmptyView()
                 } footer: {
                     if let max = store.limits.maxActiveTasks {
-                        Text("無料版は同時に\(max)件まで（いま\(overdue.count + upcomingAll.count)件）")
+                        Text("無料版は同時に\(max)件まで（いま\(overdue.count + open.count + upcomingAll.count)件）")
                     }
                 }
             }
@@ -198,14 +208,20 @@ struct PhoneTaskRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title)
                     .font(.headline)
-                Text(overdue
+                Text(task.isOpenEnded
+                     ? "\(DurationFormatter.clock(task.createdAt)) から"
+                     : overdue
                      ? "\(DurationFormatter.clock(task.dueDate)) を過ぎています"
                      : "\(DurationFormatter.clock(task.dueDate)) まで")
                     .font(.caption)
                     .foregroundStyle(overdue ? Theme.overdue : Color.secondary)
             }
             Spacer()
-            if overdue {
+            if task.isOpenEnded {
+                Text("やりかけ")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.tint)
+            } else if overdue {
                 Text("未完了")
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.overdue)
@@ -239,6 +255,10 @@ struct PhoneTaskDetailView: View {
                     if !task.isActive {
                         Text(task.status == .completed ? "完了済み" : "取り消し済み")
                             .foregroundStyle(.secondary)
+                    } else if task.isOpenEnded {
+                        Text("やりかけ（終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます）")
+                            .font(.headline)
+                            .foregroundStyle(.tint)
                     } else if task.isOverdue(at: context.date) {
                         Text("まだ完了していません")
                             .font(.headline)
@@ -273,7 +293,7 @@ struct PhoneTaskDetailView: View {
                     .controlSize(.large)
 
                     DatePicker(
-                        "時刻を変える",
+                        task.isOpenEnded ? "時刻を決める" : "時刻を変える",
                         selection: Binding(
                             get: { task.dueDate },
                             set: { try? store.changeDueDate(taskID, to: $0) }

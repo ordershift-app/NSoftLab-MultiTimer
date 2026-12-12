@@ -49,6 +49,9 @@ struct TaskItem: Identifiable, Codable, Hashable, Sendable {
     var calendarExport: Bool?
     /// カレンダーから取り込んだタスク
     var importedFromCalendar: Bool?
+    /// 時間を決めない「やりかけ」。完了するまで、ときどき手首に知らせる。
+    /// このとき dueDate は「次に知らせる間隔を数えはじめる時刻」（登録時刻・あとで通知の時刻）
+    var openEnded: Bool?
 
     init(
         id: UUID = UUID(),
@@ -71,8 +74,11 @@ struct TaskItem: Identifiable, Codable, Hashable, Sendable {
 
     var isActive: Bool { status == .active }
 
-    /// 時間を過ぎても完了していない
+    /// 時間を決めない「やりかけ」か
+    var isOpenEnded: Bool { openEnded == true }
+
+    /// 時間を過ぎても完了していない（やりかけは時間がないので含めない）
     func isOverdue(at now: Date) -> Bool {
-        status == .active && dueDate <= now
+        status == .active && !isOpenEnded && dueDate <= now
     }
 }

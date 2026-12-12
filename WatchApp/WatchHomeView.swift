@@ -101,7 +101,7 @@ struct WatchHomeView: View {
                         .foregroundStyle(.tint)
                     Text("未完了なし")
                         .font(.headline)
-                    Text("上のマイクかお気に入りから登録できます")
+                    Text("やろうと思ったら、上のマイクで「点滴確認」と言うだけ。終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -210,7 +210,11 @@ struct WatchTaskRow: View {
                 Text(task.title)
                     .font(.headline)
                     .lineLimit(1)
-                if overdue {
+                if task.isOpenEnded {
+                    Text("やりかけ")
+                        .font(.caption2)
+                        .foregroundStyle(.tint)
+                } else if overdue {
                     Text("未完了")
                         .font(.caption2)
                         .foregroundStyle(Theme.overdue)
@@ -221,7 +225,11 @@ struct WatchTaskRow: View {
                 }
             }
             Spacer(minLength: 4)
-            if overdue {
+            if task.isOpenEnded {
+                Image(systemName: "hand.point.up.left.fill")
+                    .foregroundStyle(.tint)
+                    .font(.title3)
+            } else if overdue {
                 Image(systemName: "exclamationmark.circle.fill")
                     .foregroundStyle(Theme.overdue)
                     .font(.title3)

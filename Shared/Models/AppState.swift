@@ -13,6 +13,8 @@ struct AppSettings: Codable, Equatable, Sendable {
     var themeColor: ThemeColor = .mono
     /// 画面の明るさ（iPhone のみ。Apple Watch は常に黒）
     var appearance: AppearanceMode = .light
+    /// やりかけ（時間なし）を知らせる間隔（分）
+    var nudgeIntervalMinutes = 20
     /// 文字盤でタスク名を隠す（「次のタスク」とだけ出す）
     var hideTaskNamesOnWatchFace = false
 
@@ -95,6 +97,7 @@ extension AppSettings {
         currentMode = try c.decodeIfPresent(WorkMode.self, forKey: .currentMode)
         themeColor = try c.decodeIfPresent(ThemeColor.self, forKey: .themeColor) ?? d.themeColor
         appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
+        nudgeIntervalMinutes = try c.decodeIfPresent(Int.self, forKey: .nudgeIntervalMinutes) ?? d.nudgeIntervalMinutes
         hideTaskNamesOnWatchFace = try c.decodeIfPresent(Bool.self, forKey: .hideTaskNamesOnWatchFace) ?? d.hideTaskNamesOnWatchFace
         morningSummaryEnabled = try c.decodeIfPresent(Bool.self, forKey: .morningSummaryEnabled) ?? d.morningSummaryEnabled
         morningSummaryHour = try c.decodeIfPresent(Int.self, forKey: .morningSummaryHour) ?? d.morningSummaryHour
