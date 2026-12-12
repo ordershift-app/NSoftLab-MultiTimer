@@ -115,7 +115,8 @@ enum NotificationPlanner {
 
             let todayCount = input.allActiveTasks.filter { $0.dueDate >= day && $0.dueDate < nextDay }.count
                 + (input.plannedCountByDay[day] ?? 0)
-            let overdueCount = input.allActiveTasks.filter { $0.dueDate < fire }.count
+            // 前の日から繰り越した未完了（今日の分は「本日の予定」に数える）
+            let overdueCount = input.allActiveTasks.filter { $0.dueDate < day }.count
             var body = todayCount > 0 ? "本日の予定は\(todayCount)件です。" : "本日の予定はありません。"
             if overdueCount > 0 {
                 body += "期限を過ぎた未完了タスクが\(overdueCount)件あります。"

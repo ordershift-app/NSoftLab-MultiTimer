@@ -240,7 +240,7 @@ final class NotificationPlannerTests: XCTestCase {
         var settings = AppSettings()
         settings.morningSummaryEnabled = true
         settings.morningSummaryHour = 7
-        let overdue = TaskItem(title: "昨日の残り", dueDate: now.addingTimeInterval(-3600), createdAt: now)
+        let overdue = TaskItem(title: "昨日の残り", dueDate: now.addingTimeInterval(-25 * 3600), createdAt: now)
         let today1 = TaskItem(title: "A", dueDate: now.addingTimeInterval(3 * 3600), createdAt: now)
         let today2 = TaskItem(title: "B", dueDate: now.addingTimeInterval(5 * 3600), createdAt: now)
         let plan = NotificationPlanner.plan(input([overdue, today1, today2], settings: settings))
