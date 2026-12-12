@@ -18,14 +18,14 @@ struct PhoneProView: View {
                 Label("履歴：すべて見られる（無料版は7日間）", systemImage: "clock.arrow.circlepath")
                 Label("広告なし", systemImage: "nosign")
             } header: {
-                Text("有料版でできること")
+                Text("\(Brand.proName)（有料版）でできること")
             } footer: {
                 Text("やりかけの知らせ、申し送り前の確認、Apple Watch、ロック画面の表示は無料版でも使えます。")
             }
 
             if store.state.isPro {
                 Section {
-                    Label("有料版を利用中です", systemImage: "checkmark.seal")
+                    Label("\(Brand.proName) を利用中です", systemImage: "checkmark.seal")
                     Button("契約の確認・解約") { manage = true }
                 }
             } else {
@@ -74,7 +74,7 @@ struct PhoneProView: View {
             }
         }
         .themedListBackground()
-        .navigationTitle("有料版")
+        .navigationTitle(Brand.proName)
         .task {
             await purchases.loadProducts()
             await checkTrials()

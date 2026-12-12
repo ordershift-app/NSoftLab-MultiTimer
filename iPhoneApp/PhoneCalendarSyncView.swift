@@ -28,7 +28,7 @@ struct PhoneCalendarSyncView: View {
                     }
                 } footer: {
                     Text(service.status == .denied || service.status == .restricted
-                         ? "アクセスが許可されていません。iPhone の設定アプリ →「マルチタイマー」→「カレンダー」で「フルアクセス」を選んでください。"
+                         ? "アクセスが許可されていません。iPhone の設定アプリ →「TaskSave」→「カレンダー」で「フルアクセス」を選んでください。"
                          : "予定の名前と日時だけを読み書きします。場所・メモ・参加者などは読み取りません。")
                 }
             } else {

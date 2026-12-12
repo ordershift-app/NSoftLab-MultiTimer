@@ -79,7 +79,7 @@ final class PurchaseService: ObservableObject {
             case .success(let verification):
                 if case .verified(let transaction) = verification {
                     await transaction.finish()
-                    message = "有料版になりました。ありがとうございます。"
+                    message = "\(Brand.proName) になりました。ありがとうございます。"
                 } else {
                     message = "購入を確かめられませんでした。時間をおいて「購入を復元」をお試しください。"
                 }

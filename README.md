@@ -1,10 +1,17 @@
-# マルチタイマー（仮）
+# TaskSave（タスクセーブ）
 
-**忘れない。やり残さない。**
-時間を知らせるだけでなく、完了まで管理する Apple Watch / iPhone アプリ。
-現役看護師の経験から生まれた、仕事にも暮らしにも使えるマルチタスク管理アプリです。
+**あなたに代わって、覚えておく。**
+業務の中断・再開・申し送りを支える Apple Watch / iPhone アプリ。
+現役看護師の経験から生まれ、看護・介護・保育から一般の仕事・暮らしまで使えます。
 
-NSoftLab
+- 有料版：TaskSave Pro（月額200円・年額1,480円）
+- App Store 掲載名（予定）：TaskSave - タスク管理・リマインダー
+- サブタイトル（予定）：業務の中断・再開・申し送りをサポート
+- 製品サイト（予定）：https://tasksave.nsoftlab.jp
+
+Developed by NsoftLab
+
+> 開発用の名前・識別子（リポジトリ名、Xcode のプロジェクト名 `MultiTimer`、Bundle ID `com.nsoftlab.multitimer`、App Group、課金の商品 ID、保存場所）は、既存のデータと設定を守るため変えていない。画面に出る名前は `Shared/Models/Brand.swift` にまとめている。
 
 ## できること
 

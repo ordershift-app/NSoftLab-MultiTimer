@@ -90,7 +90,7 @@ final class CalendarService: ObservableObject {
     func sync(store: TaskStore, exporting: Bool, importing: Bool) -> String {
         status = EKEventStore.authorizationStatus(for: .event)
         guard hasAccess else {
-            return finish("カレンダーへのアクセスが許可されていません。iPhone の設定アプリ →「マルチタイマー」→「カレンダー」で「フルアクセス」を選んでください。")
+            return finish("カレンダーへのアクセスが許可されていません。iPhone の設定アプリ →「TaskSave」→「カレンダー」で「フルアクセス」を選んでください。")
         }
         guard !isSyncing else { return lastMessage ?? "" }
         isSyncing = true

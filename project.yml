@@ -35,7 +35,12 @@ targets:
     info:
       path: iPhoneApp/Info.plist
       properties:
-        CFBundleDisplayName: マルチタイマー
+        CFBundleDisplayName: TaskSave
+        # 読み上げ・Siri での呼び方（「タスクセーブでタスクを登録」）
+        CFBundleSpokenName: タスクセーブ
+        INAlternativeAppNames:
+          - INAlternativeAppName: タスクセーブ
+            INAlternativeAppNamePronunciationHint: タスクセーブ
         CFBundleDevelopmentRegion: ja
         UILaunchScreen: {}
         UIApplicationSceneManifest:
@@ -124,7 +129,7 @@ targets:
     info:
       path: WatchApp/Info.plist
       properties:
-        CFBundleDisplayName: マルチタイマー
+        CFBundleDisplayName: TaskSave
         CFBundleDevelopmentRegion: ja
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.nsoftlab.multitimer
@@ -158,7 +163,7 @@ targets:
     info:
       path: WatchWidget/Info.plist
       properties:
-        CFBundleDisplayName: マルチタイマー
+        CFBundleDisplayName: TaskSave
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
@@ -185,7 +190,7 @@ targets:
     info:
       path: PhoneWidget/Info.plist
       properties:
-        CFBundleDisplayName: マルチタイマー
+        CFBundleDisplayName: TaskSave
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

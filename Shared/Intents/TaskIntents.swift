@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 
-/// Siri・ショートカットから話してタスクを登録する（「マルチタイマーでタスクを登録」）。
+/// Siri・ショートカットから話してタスクを登録する（「TaskSave でタスクを登録」）。
 /// 内容は音声登録と同じ読み取り方（「点滴確認、30分後」「明日の午前10時に歯医者」）。
 struct AddTaskIntent: AppIntent {
     static var title: LocalizedStringResource = "タスクを登録"

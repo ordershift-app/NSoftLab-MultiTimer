@@ -20,8 +20,8 @@ struct PhoneSettingsView: View {
         NavigationStack {
             Form {
                 Section("プラン") {
-                    LabeledContent("いまのプラン", value: store.state.isPro ? "有料版" : "無料版")
-                    NavigationLink(store.state.isPro ? "契約の確認" : "有料版にする（広告なし）") {
+                    LabeledContent("いまのプラン", value: store.state.isPro ? Brand.proName : "無料版")
+                    NavigationLink(store.state.isPro ? "契約の確認" : "\(Brand.proName) にする（広告なし）") {
                         PhoneProView()
                     }
                     #if DEBUG
@@ -149,7 +149,7 @@ struct PhoneSettingsView: View {
                 }
 
                 Section("プライバシー") {
-                    Text("登録した内容は、この iPhone と、ペアリングした Apple Watch の中だけに保存されます。外部のサーバーには送りません。カレンダー連携をオンにした場合だけ、選んだカレンダーと予定の名前・日時をやりとりします。カレンダーの情報を広告に使うことはありません。")
+                    Text("登録した内容（タスク・メモ・勤務・申し送り）は、この iPhone と、ペアリングした Apple Watch の中だけに保存されます。外部のサーバーには送りません。カレンダー連携をオンにした場合だけ、選んだカレンダーと予定の名前・日時をやりとりします。無料版の広告には、登録した内容やカレンダーの情報を一切渡しません。")
                         .font(.footnote)
                     Text("患者さんのお名前など、個人が分かる言葉はタスク名に入れないでください。")
                         .font(.footnote)
@@ -157,7 +157,12 @@ struct PhoneSettingsView: View {
                 }
 
                 Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(Brand.name).font(.headline)
+                        Text(Brand.tagline).font(.subheadline).foregroundStyle(.secondary)
+                    }
                     LabeledContent("バージョン", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-")
+                    LabeledContent("開発", value: Brand.developer)
                 }
             }
             .themedListBackground()
