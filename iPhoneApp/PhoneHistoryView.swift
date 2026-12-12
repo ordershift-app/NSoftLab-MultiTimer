@@ -16,7 +16,7 @@ struct PhoneHistoryView: View {
         let grouped = Dictionary(grouping: store.historyTasks) {
             calendar.startOfDay(for: $0.completedAt ?? $0.updatedAt)
         }
-        let notes = Dictionary(grouping: store.state.notes.filter { !$0.deleted }) {
+        let notes = Dictionary(grouping: store.historyNotes) {
             calendar.startOfDay(for: $0.createdAt)
         }
         return Set(grouped.keys).union(notes.keys).sorted(by: >).map {

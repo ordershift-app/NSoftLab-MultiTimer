@@ -226,7 +226,22 @@ final class TaskStoreTests: XCTestCase {
         store.complete(old.id)
         clock = clock.addingTimeInterval(8 * 24 * 3600)
         store.refresh()
+        XCTAssertTrue(store.historyTasks.isEmpty, "見えるのは 7 日分")
+        XCTAssertEqual(store.state.tasks.count, 1, "消さずに残す")
+        clock = clock.addingTimeInterval(90 * 24 * 3600)
+        store.refresh()
+        XCTAssertTrue(store.state.tasks.isEmpty, "90 日を過ぎたら端末から消す")
+    }
+
+    func testCancellingProKeepsHistoryAndShowsItAgainOnResubscribe() throws {
+        let store = makeStore(proState())
+        let old = try store.addTask(title: "古い", dueDate: clock.addingTimeInterval(60))
+        store.complete(old.id)
+        clock = clock.addingTimeInterval(30 * 24 * 3600)
+        store.setPro(false)
         XCTAssertTrue(store.historyTasks.isEmpty)
+        store.setPro(true)
+        XCTAssertEqual(store.historyTasks.count, 1, "有料版に戻せばまた見られる")
     }
 
     func testProPlanKeepsHistory() throws {

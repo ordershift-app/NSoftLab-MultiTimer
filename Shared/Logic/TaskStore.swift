@@ -88,7 +88,7 @@ final class TaskStore: ObservableObject {
 
         var initial = storage.load() ?? AppState()
         initial.pruneRemoved(now: now())
-        initial.prune(now: now(), retentionDays: PlanLimits(isPro: initial.isPro).historyRetentionDays)
+        initial.prune(now: now(), retentionDays: PlanLimits(isPro: initial.isPro).storageRetentionDays)
         self.state = initial
 
         sync?.onReceive = { [weak self] remote in
@@ -120,8 +120,17 @@ final class TaskStore: ObservableObject {
     }
 
     /// 完了・取り消し済み（新しい順）
+    /// 履歴に出す範囲の始まり（無料版は直近 7 日。それより前も消さずに残している）
+    private var historyStart: Date {
+        guard let days = limits.historyRetentionDays else { return .distantPast }
+        return now().addingTimeInterval(-Double(days) * 24 * 60 * 60)
+    }
+
     var historyTasks: [TaskItem] {
-        state.tasks.filter { !$0.isActive && $0.status != .removed }.sorted {
+        let start = historyStart
+        return state.tasks.filter {
+            !$0.isActive && $0.status != .removed && ($0.completedAt ?? $0.updatedAt) >= start
+        }.sorted {
             ($0.completedAt ?? $0.updatedAt) > ($1.completedAt ?? $1.updatedAt)
         }
     }
@@ -680,7 +689,16 @@ final class TaskStore: ObservableObject {
     }
 
     /// 有料版の状態。アプリ内課金は未実装のため、現時点では開発用の切り替えからのみ呼ぶ。
+    /// 履歴に出す勤務中のメモ
+    var historyNotes: [ShiftNote] {
+        let start = historyStart
+        return state.notes.filter { !$0.deleted && $0.createdAt >= start }
+    }
+
+    /// 有料版の契約の状態を反映する。やめても、登録済みのタスク・通知・テンプレート・履歴は消さない
+    /// （上限を超えている分は新しい登録だけを止める）。
     func setPro(_ isPro: Bool) {
+        guard state.isPro != isPro else { return }
         state.isPro = isPro
         state.isProUpdatedAt = now()
         if !isPro {
@@ -751,7 +769,7 @@ final class TaskStore: ObservableObject {
     func receive(_ remote: AppState) {
         var merged = state
         merged.merge(remote)
-        merged.prune(now: now(), retentionDays: PlanLimits(isPro: merged.isPro).historyRetentionDays)
+        merged.prune(now: now(), retentionDays: PlanLimits(isPro: merged.isPro).storageRetentionDays)
         merged.pruneRemoved(now: now())
         guard merged != state else { return }
         state = merged
@@ -767,7 +785,7 @@ final class TaskStore: ObservableObject {
     private func commit(sendSync: Bool = true) {
         let current = now()
         materializeSchedules(now: current)
-        state.prune(now: current, retentionDays: limits.historyRetentionDays)
+        state.prune(now: current, retentionDays: limits.storageRetentionDays)
         state.pruneRemoved(now: current)
         if let until = state.pauseUntil, until <= current.addingTimeInterval(-24 * 60 * 60) {
             // 一時停止が終わって 1 日たったら記録を片づける

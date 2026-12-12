@@ -19,14 +19,16 @@ struct PhoneSettingsView: View {
             Form {
                 Section("プラン") {
                     LabeledContent("いまのプラン", value: store.state.isPro ? "有料版" : "無料版")
-                    if !store.state.isPro {
-                        Text("有料版の購入は準備中です。")
-                            .foregroundStyle(.secondary)
+                    NavigationLink(store.state.isPro ? "契約の確認" : "有料版にする（広告なし）") {
+                        PhoneProView()
                     }
                     #if DEBUG
                     Toggle("有料版として動かす（開発用）", isOn: Binding(
                         get: { store.state.isPro },
-                        set: { store.setPro($0) }
+                        set: {
+                            PurchaseService.debugForcePro = $0
+                            store.setPro($0)
+                        }
                     ))
                     #endif
                 }

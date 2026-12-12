@@ -252,6 +252,9 @@ final class ShiftReviewTests: XCTestCase {
         store.addNote("古いメモ")
         clock = clock.addingTimeInterval(8 * 24 * 3600)
         store.refresh()
+        XCTAssertTrue(store.historyNotes.isEmpty)
+        clock = clock.addingTimeInterval(90 * 24 * 3600)
+        store.refresh()
         XCTAssertTrue(store.state.notes.isEmpty)
     }
 

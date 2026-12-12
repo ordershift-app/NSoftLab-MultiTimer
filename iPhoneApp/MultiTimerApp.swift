@@ -15,6 +15,9 @@ struct MultiTimerApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         store.refresh()
+                        if !ScreenshotMode.isActive && !AppEnvironment.isRunningTests {
+                            Task { await PurchaseService.shared.refreshEntitlement() }
+                        }
                         CalendarService.shared.autoSyncIfEnabled()
                     }
                     syncLiveActivity()
@@ -28,6 +31,7 @@ struct MultiTimerApp: App {
                 .task {
                     if !ScreenshotMode.isActive && !AppEnvironment.isRunningTests {
                         CalendarService.shared.startAutoSync(store: store)
+                        PurchaseService.shared.start(store: store)
                     }
                     syncLiveActivity()
                 }
@@ -64,8 +68,9 @@ struct PhoneRootView: View {
                     .tabItem { Label("設定", systemImage: "gearshape") }
                     .tag(4)
             }
-            if store.limits.showsPhoneAds {
-                AdBannerPlaceholder()
+            // 広告は無料版のタスク・履歴・設定の画面下だけ（AdPolicy）
+            if AdPolicy.showsBanner(on: PhoneTab(rawValue: tab) ?? .tasks, limits: store.limits) {
+                AdBanner()
             }
         }
         .onChange(of: store.route) { _, route in
@@ -94,17 +99,5 @@ extension PhoneRootView {
         case "settings": return 4
         default: return 0
         }
-    }
-}
-
-/// 無料版の iPhone にだけ出す広告枠。広告 SDK は未導入のため、いまは場所だけ確保している。
-struct AdBannerPlaceholder: View {
-    var body: some View {
-        Text("広告枠（無料版のみ・準備中）")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Color(.secondarySystemBackground))
-            .accessibilityLabel("広告")
     }
 }

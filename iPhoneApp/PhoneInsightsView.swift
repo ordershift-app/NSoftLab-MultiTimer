@@ -12,6 +12,7 @@ struct PhoneInsightsView: View {
                 Section {
                     Text("振り返りは有料版の機能です。")
                         .foregroundStyle(.secondary)
+                    NavigationLink("有料版について") { PhoneProView() }
                 }
             } else {
                 Section("直近\(insights.days)日") {

@@ -6,6 +6,8 @@ struct PlanLimits: Equatable, Sendable {
     static let freeMaxFavorites = 5
     static let freeMaxTemplates = 3
     static let freeHistoryRetentionDays = 7
+    /// 無料版で端末に残しておく日数。有料版をやめても履歴を消さず、再開すればまた見られるように長めに残す
+    static let freeStorageRetentionDays = 90
 
     let isPro: Bool
 
@@ -15,11 +17,13 @@ struct PlanLimits: Equatable, Sendable {
     var maxFavorites: Int? { isPro ? nil : Self.freeMaxFavorites }
     /// 履歴保存（日）。nil は無制限
     var historyRetentionDays: Int? { isPro ? nil : Self.freeHistoryRetentionDays }
+    /// 端末に残しておく期間（日）。nil は無制限。表示は historyRetentionDays まで
+    var storageRetentionDays: Int? { isPro ? nil : Self.freeStorageRetentionDays }
     /// 勤務別モード
     var allowsWorkModes: Bool { isPro }
     /// 一括・繰り返し登録
     var allowsBulkAndRepeat: Bool { isPro }
-    /// iPhone の広告（Apple Watch は常に広告なし）
+    /// iPhone の広告（Apple Watch・通知・ロック画面には出さない。出す画面は AdPlacement で決める）
     var showsPhoneAds: Bool { !isPro }
     /// テンプレートの一括登録。無料版でも使える（同時登録の件数上限の中で）
     var allowsTemplates: Bool { true }
