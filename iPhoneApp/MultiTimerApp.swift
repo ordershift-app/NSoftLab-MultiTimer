@@ -94,7 +94,7 @@ extension PhoneRootView {
     static var initialTab: Int {
         switch ScreenshotMode.screen {
         case "calendar", "scheduleAdd": return 1
-        case "favorites": return 2
+        case "favorites", "favoriteAdd": return 2
         case "history": return 3
         case "settings", "pro": return 4
         default: return 0

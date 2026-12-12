@@ -4,7 +4,7 @@ import SwiftUI
 struct PhoneFavoritesView: View {
     @EnvironmentObject private var store: TaskStore
     @State private var editing: Favorite?
-    @State private var showNew = false
+    @State private var showNew = ScreenshotMode.screen == "favoriteAdd"
     @State private var selecting = false
     @State private var selection: Set<UUID> = []
     @State private var message: String?
@@ -25,6 +25,10 @@ struct PhoneFavoritesView: View {
                     }
                 }
                 Section {
+                    if store.state.favorites.isEmpty {
+                        Text("右上の＋から追加できます。「点滴確認」「服薬」などのよく使う項目から選べます。")
+                            .foregroundStyle(.secondary)
+                    }
                     ForEach(store.visibleFavorites) { favorite in
                         row(favorite)
                     }
@@ -170,6 +174,17 @@ struct FavoriteEditView: View {
                 Section("名前") {
                     TextField("例：点滴確認", text: $title)
                 }
+                if original == nil {
+                    Section {
+                        SuggestionGrid(selected: title, existing: Set(store.state.favorites.map(\.title))) { name in
+                            title = name
+                        }
+                    } header: {
+                        Text("よく使う項目から選ぶ")
+                    } footer: {
+                        Text("選ぶと名前に入ります。時間はご自身の業務に合わせて決めてください。")
+                    }
+                }
                 Section("時間") {
                     HStack(spacing: 0) {
                         Picker("時間", selection: $hours) {
@@ -239,5 +254,38 @@ struct FavoriteEditView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+/// よく使う項目を並べたボタン。すでにお気に入りにあるものには印をつける
+private struct SuggestionGrid: View {
+    let selected: String
+    let existing: Set<String>
+    let pick: (String) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
+            ForEach(Favorite.suggestions, id: \.self) { name in
+                Button {
+                    pick(name)
+                } label: {
+                    HStack(spacing: 4) {
+                        if existing.contains(name) {
+                            Image(systemName: "checkmark").font(.caption2)
+                        }
+                        Text(name).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(selected == name ? Color.accentColor : Color.secondary.opacity(0.4),
+                                          lineWidth: selected == name ? 2 : 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(existing.contains(name) ? "\(name)（追加済み）" : name)
+            }
+        }
+        .padding(.vertical, 4)
     }
 }

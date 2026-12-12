@@ -35,11 +35,11 @@ struct Favorite: Identifiable, Codable, Hashable, Sendable {
         self.mode = mode
     }
 
-    /// 初回起動時のお気に入り（無料版の上限 5 件に収まる数）
-    static let defaults: [Favorite] = [
-        Favorite(title: "点滴確認", duration: 30 * 60),
-        Favorite(title: "訪室", duration: 5 * 60),
-        Favorite(title: "カップ麺", duration: 3 * 60),
-        Favorite(title: "授乳確認", duration: 3 * 60 * 60),
-    ]
+    /// 初回起動時のお気に入り。最初は空にし、追加画面の「よく使う項目」から選んでもらう
+    /// （人によって使う項目が違い、無料版の上限 5 種類も最初から埋めないため）
+    static let defaults: [Favorite] = []
+
+    /// 追加画面に並べる「よく使う項目」。名前だけを用意し、時間は利用者が自分の業務に合わせて決める
+    /// （実施の間隔をアプリが決めることはしない）
+    static let suggestions = ["点滴確認", "服薬", "注射", "検温", "血糖測定", "体位変換", "食事", "記録", "連絡", "移送"]
 }

@@ -14,6 +14,11 @@ struct WatchFavoritesView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
+                if store.visibleFavorites.isEmpty {
+                    Text("iPhone の「お気に入り」で追加できます")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 ForEach(store.visibleFavorites) { favorite in
                     Button {
                         start(favorite)

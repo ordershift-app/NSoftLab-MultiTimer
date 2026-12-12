@@ -45,6 +45,13 @@ final class TaskStoreTests: XCTestCase {
         return TaskStore(storage: storage, notifier: notifier, sync: sync, now: { [unowned self] in self.clock })
     }
 
+    /// お気に入りを 4 種類入れた無料版
+    private func favoritesState() -> AppState {
+        var state = AppState()
+        state.favorites = ["点滴確認", "服薬", "検温", "記録"].map { Favorite(title: $0, duration: 30 * 60) }
+        return state
+    }
+
     private func proState() -> AppState {
         var state = AppState()
         state.isPro = true
@@ -176,7 +183,7 @@ final class TaskStoreTests: XCTestCase {
     }
 
     func testStartingSeveralFavoritesIsProOnly() {
-        let store = makeStore()
+        let store = makeStore(favoritesState())
         let two = Array(store.state.favorites.prefix(2))
         XCTAssertThrowsError(try store.startFavorites(two)) {
             XCTAssertEqual($0 as? TaskError, .proOnly)
@@ -202,7 +209,7 @@ final class TaskStoreTests: XCTestCase {
     // MARK: お気に入り
 
     func testFreePlanAllowsFiveFavorites() throws {
-        let store = makeStore()
+        let store = makeStore(favoritesState())
         XCTAssertEqual(store.state.favorites.count, 4)
         try store.addFavorite(title: "5件目", duration: 60)
         XCTAssertThrowsError(try store.addFavorite(title: "6件目", duration: 60)) {
@@ -211,7 +218,7 @@ final class TaskStoreTests: XCTestCase {
     }
 
     func testOneTapStart() throws {
-        let store = makeStore()
+        let store = makeStore(favoritesState())
         let favorite = store.state.favorites[0]
         let task = try store.startFavorite(favorite)
         XCTAssertEqual(task.title, favorite.title)
@@ -291,9 +298,19 @@ final class TaskStoreTests: XCTestCase {
     func testStateDecodesWithMissingKeys() throws {
         let data = Data(#"{"tasks":[]}"#.utf8)
         let state = try JSONDecoder().decode(AppState.self, from: data)
-        XCTAssertEqual(state.favorites, Favorite.defaults.map { $0 })
+        XCTAssertTrue(state.favorites.isEmpty, "最初は空。追加画面のよく使う項目から選ぶ")
         XCTAssertEqual(state.settings.snoozeMinutes, 5)
         XCTAssertFalse(state.isPro)
+    }
+}
+
+@MainActor
+final class FavoriteSuggestionTests: XCTestCase {
+    func testSuggestionsAreNurseTasksWithoutDurations() {
+        XCTAssertEqual(Favorite.suggestions.count, 10)
+        XCTAssertEqual(Set(Favorite.suggestions).count, 10, "重複なし")
+        XCTAssertFalse(Favorite.suggestions.contains("確認"), "何の確認か分からない名前は入れない")
+        XCTAssertTrue(Favorite.defaults.isEmpty, "最初から無料版の上限を埋めない")
     }
 }
 

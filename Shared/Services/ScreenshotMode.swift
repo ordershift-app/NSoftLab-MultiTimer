@@ -87,6 +87,12 @@ enum ScreenshotMode {
         if screen == "calendar" || screen == "scheduleAdd" {
             state.isPro = true
         }
+        state.favorites = [
+            Favorite(title: "点滴確認", duration: 30 * 60),
+            Favorite(title: "訪室", duration: 5 * 60),
+            Favorite(title: "体位変換", duration: 2 * 60 * 60),
+            Favorite(title: "血糖測定", duration: 60 * 60),
+        ]
         state.templates = [
             TaskTemplate(name: "日勤開始", items: [
                 TemplateItem(title: "業務確認", timing: .after(0)),
