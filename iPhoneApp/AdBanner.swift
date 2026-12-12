@@ -90,6 +90,6 @@ struct AdBannerPlaceholder: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .frame(width: 320, height: 50)
-            .background(Color(.secondarySystemBackground))
+            .background(Color(.secondarySystemBackground), ignoresSafeAreaEdges: [])
     }
 }

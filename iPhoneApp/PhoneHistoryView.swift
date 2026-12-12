@@ -56,7 +56,7 @@ struct PhoneHistoryView: View {
                             Section {
                                 EmptyView()
                             } footer: {
-                                Text("無料版は直近\(days)日間の履歴を保存します。")
+                                Text("無料版は直近\(days)日間の履歴を表示します。それより前の記録も\(PlanLimits.freeStorageRetentionDays)日間は端末に残り、有料版にするとまた見られます。")
                             }
                         }
                     }
