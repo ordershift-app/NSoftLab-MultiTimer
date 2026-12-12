@@ -96,13 +96,17 @@ private struct MonthGrid: View {
             .buttonStyle(.borderless)
             .padding(.horizontal, 4)
 
-            LazyVGrid(columns: columns, spacing: 6) {
-                ForEach(0..<7, id: \.self) { i in
-                    Text(ScheduleEngine.weekdaySymbols[i])
+            // 曜日の見出しは日付と別に並べる（同じ格子に入れると ID が重なって落ちるため）
+            HStack(spacing: 0) {
+                ForEach(ScheduleEngine.weekdaySymbols, id: \.self) { symbol in
+                    Text(symbol)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                 }
+            }
+
+            LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
                     if let day {
                         DayCell(
