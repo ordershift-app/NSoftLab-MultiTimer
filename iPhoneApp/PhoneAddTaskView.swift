@@ -22,6 +22,8 @@ struct PhoneAddTaskView: View {
     @State private var repeatIntervalMinutes = 120
     @State private var repeatCount = 4
     @State private var errorMessage: String?
+    /// 無料版の上限で止まったか（有料版の案内を出す）
+    @State private var hitPlanLimit = false
 
     private var parsed: [ParsedTask] { VoiceParser.parse(voiceText) }
 
@@ -95,6 +97,13 @@ struct PhoneAddTaskView: View {
                     Section {
                         Text(errorMessage)
                             .foregroundStyle(Theme.overdue)
+                        if hitPlanLimit && !store.state.isPro {
+                            ProUpsellButton()
+                        }
+                    } footer: {
+                        if hitPlanLimit && store.state.isPro {
+                            Text("有料版になりました。そのままもう一度「登録」を押してください。")
+                        }
                     }
                 }
             }
@@ -155,6 +164,7 @@ struct PhoneAddTaskView: View {
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
+            hitPlanLimit = (error as? TaskError)?.isPlanLimit == true
         }
     }
 

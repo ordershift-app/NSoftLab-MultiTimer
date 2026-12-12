@@ -184,6 +184,9 @@ struct TemplateEditView: View {
                 if let errorMessage {
                     Section {
                         Text(errorMessage).foregroundStyle(Theme.overdue)
+                        if errorMessage == TaskError.templateLimit(PlanLimits.freeMaxTemplates).localizedDescription && !store.state.isPro {
+                            ProUpsellButton()
+                        }
                     }
                 }
             }

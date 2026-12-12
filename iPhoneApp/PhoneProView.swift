@@ -6,6 +6,8 @@ struct PhoneProView: View {
     @EnvironmentObject private var store: TaskStore
     @ObservedObject private var purchases = PurchaseService.shared
     @State private var manage = false
+    /// 無料体験を使えるか（商品 ID ごと）
+    @State private var trialEligible: [String: Bool] = [:]
 
     var body: some View {
         List {
@@ -43,6 +45,9 @@ struct PhoneProView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(product.displayName)
+                                    if let trial = trialText(product) {
+                                        Text(trial).font(.caption.bold()).foregroundStyle(.tint)
+                                    }
                                     if let note = periodNote(product) {
                                         Text(note).font(.caption).foregroundStyle(.secondary)
                                     }
@@ -56,7 +61,7 @@ struct PhoneProView: View {
                 } header: {
                     Text("プランを選ぶ")
                 } footer: {
-                    Text("お支払いは購入の確認時に Apple アカウントに請求されます。期間が終わる24時間前までに解約しない限り、自動で更新されます。解約は iPhone の設定 → Apple アカウント → サブスクリプションからいつでもできます。解約しても、登録したタスク・テンプレート・履歴は消えません。")
+                    Text((trialEligible.values.contains(true) ? "無料体験が終わると、そのまま自動で料金がかかります。終わる24時間前までに解約すれば料金はかかりません。" : "") + "お支払いは購入の確認時に Apple アカウントに請求されます。期間が終わる24時間前までに解約しない限り、自動で更新されます。解約は iPhone の設定 → Apple アカウント → サブスクリプションからいつでもできます。解約しても、登録したタスク・テンプレート・履歴は消えません。")
                 }
             }
 
@@ -70,7 +75,13 @@ struct PhoneProView: View {
         }
         .themedListBackground()
         .navigationTitle("有料版")
-        .task { await purchases.loadProducts() }
+        .task {
+            await purchases.loadProducts()
+            await checkTrials()
+        }
+        .onChange(of: purchases.products) { _, _ in
+            Task { await checkTrials() }
+        }
         .manageSubscriptionsSheet(isPresented: $manage)
         .alert("お知らせ", isPresented: Binding(
             get: { purchases.message != nil },
@@ -82,6 +93,32 @@ struct PhoneProView: View {
         }
     }
 
+    /// 年額プランの無料体験（App Store Connect で「お試しオファー」を設定したときだけ出る）
+    private func checkTrials() async {
+        for product in purchases.products {
+            guard let subscription = product.subscription,
+                  subscription.introductoryOffer?.paymentMode == .freeTrial else { continue }
+            trialEligible[product.id] = await subscription.isEligibleForIntroOffer
+        }
+    }
+
+    private func trialText(_ product: Product) -> String? {
+        guard trialEligible[product.id] == true,
+              let offer = product.subscription?.introductoryOffer,
+              offer.paymentMode == .freeTrial else { return nil }
+        return "\(Self.periodText(offer.period))無料、その後 \(product.displayPrice) で自動更新"
+    }
+
+    static func periodText(_ period: Product.SubscriptionPeriod) -> String {
+        switch period.unit {
+        case .day: return "\(period.value)日間"
+        case .week: return period.value == 2 ? "14日間" : "\(period.value)週間"
+        case .month: return "\(period.value)か月"
+        case .year: return "\(period.value)年"
+        @unknown default: return ""
+        }
+    }
+
     private func periodNote(_ product: Product) -> String? {
         guard let period = product.subscription?.subscriptionPeriod else { return nil }
         switch period.unit {
@@ -89,6 +126,26 @@ struct PhoneProView: View {
         case .month: return "1か月ごとに更新"
         default: return nil
         }
+    }
+}
+
+/// どの画面からでも開ける有料版の案内（入力中の内容は残したまま、上に重ねて開く）
+struct ProUpsellButton: View {
+    @State private var show = false
+    var title = "有料版について（入力した内容はそのまま残ります）"
+
+    var body: some View {
+        Button(title) { show = true }
+            .sheet(isPresented: $show) {
+                NavigationStack {
+                    PhoneProView()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("閉じる") { show = false }
+                            }
+                        }
+                }
+            }
     }
 }
 

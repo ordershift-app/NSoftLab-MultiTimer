@@ -54,4 +54,24 @@ final class MonetizationTests: XCTestCase {
         store.setPro(false)
         XCTAssertEqual(store.state.isProUpdatedAt, before, "起動のたびに確かめても、変わらなければ同期しない")
     }
+
+    func testPlanLimitErrorsOfferUpgrade() {
+        XCTAssertTrue(TaskError.activeTaskLimit(3).isPlanLimit)
+        XCTAssertTrue(TaskError.templateLimit(3).isPlanLimit)
+        XCTAssertTrue(TaskError.templateOverLimit(needed: 5, available: 1, max: 3).isPlanLimit)
+        XCTAssertFalse(TaskError.pastDate.isPlanLimit, "時刻の誤りなどで課金を案内しない")
+        XCTAssertFalse(TaskError.nothingRecognized.isPlanLimit)
+    }
+
+    func testFailedAddKeepsNothingHalfRegistered() throws {
+        let store = TaskStore(storage: MemoryStorage(), now: { [unowned self] in self.clock })
+        for i in 0..<3 { try store.addTask(title: "T\(i)", dueDate: clock.addingTimeInterval(600)) }
+        XCTAssertThrowsError(try store.addTasks([
+            (title: "A", dueDate: clock.addingTimeInterval(60)),
+            (title: "B", dueDate: clock.addingTimeInterval(120)),
+        ]))
+        XCTAssertEqual(store.activeTasks.count, 3, "上限で止まったら 1 件も入れない（入力は画面に残る）")
+        store.setPro(true)
+        XCTAssertNoThrow(try store.addTasks([(title: "A", dueDate: clock.addingTimeInterval(60))]), "購入後はそのまま登録できる")
+    }
 }

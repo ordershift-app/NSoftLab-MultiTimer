@@ -106,6 +106,7 @@ jobs:
           shoot "$IPHONE" com.nsoftlab.multitimer paused    iphone-12-一時停止中
           shoot "$IPHONE" com.nsoftlab.multitimer voiceAdd  iphone-13-音声で日時登録
           shoot "$IPHONE" com.nsoftlab.multitimer review    iphone-14-申し送り前
+          shoot "$IPHONE" com.nsoftlab.multitimer pro       iphone-15-有料版の案内
           shoot "$IPHONE" com.nsoftlab.multitimer tasks     iphone-7-ブルー       -screenshotTheme blue
           shoot "$IPHONE" com.nsoftlab.multitimer detail    iphone-8-ピンク       -screenshotTheme pink
           shoot "$IPHONE" com.nsoftlab.multitimer tasks     iphone-9-黒・グリーン -screenshotTheme green -screenshotAppearance dark

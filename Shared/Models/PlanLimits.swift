@@ -60,6 +60,14 @@ enum TaskError: LocalizedError, Equatable {
     case templateRecentlyStarted
     case emptyTemplate
 
+    /// 無料版の上限・有料版の機能による失敗か（有料版の案内を出す）
+    var isPlanLimit: Bool {
+        switch self {
+        case .activeTaskLimit, .favoriteLimit, .templateLimit, .proOnly, .templateOverLimit: return true
+        default: return false
+        }
+    }
+
     var errorDescription: String? {
         switch self {
         case .activeTaskLimit(let max):

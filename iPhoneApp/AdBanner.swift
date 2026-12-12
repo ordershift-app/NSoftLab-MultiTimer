@@ -21,21 +21,34 @@ enum AdService {
 }
 
 /// 画面下のバナー広告（無料版のタスク・履歴・設定のみ）。
-/// 読み込めないとき・オフラインのときは場所ごと消し、ほかの機能には影響させない。
+/// ・場所は最初から確保し、読み込めても読み込めなくても高さを変えない（ボタンの位置がずれない）
+/// ・タブバーとのあいだに余白と区切り線を入れ、タブのつもりで広告を押さないようにする
+/// ・読み込めない・オフラインのときは空白のまま。ほかの機能には影響させない
 struct AdBanner: View {
+    static let height: CGFloat = 50
+    static let gap: CGFloat = 10
     @State private var loaded = false
 
     var body: some View {
-        Group {
-            if ScreenshotMode.isActive || AppEnvironment.isRunningTests {
-                AdBannerPlaceholder()
-            } else if let unitID = AdService.bannerUnitID {
-                BannerContainer(unitID: unitID, loaded: $loaded)
-                    .frame(width: AdSizeBanner.size.width, height: loaded ? AdSizeBanner.size.height : 0)
-                    .frame(maxWidth: .infinity)
-                    .onAppear { AdService.startIfNeeded() }
+        VStack(spacing: 0) {
+            Divider()
+            Color.clear.frame(height: Self.gap)
+            Group {
+                if ScreenshotMode.isActive || AppEnvironment.isRunningTests {
+                    AdBannerPlaceholder()
+                } else if let unitID = AdService.bannerUnitID {
+                    BannerContainer(unitID: unitID, loaded: $loaded)
+                        .frame(width: AdSizeBanner.size.width, height: AdSizeBanner.size.height)
+                        .opacity(loaded ? 1 : 0)
+                        .onAppear { AdService.startIfNeeded() }
+                } else {
+                    Color.clear
+                }
             }
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.height)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("広告")
     }
 }
@@ -76,7 +89,7 @@ struct AdBannerPlaceholder: View {
         Text("広告")
             .font(.caption)
             .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .frame(width: 320, height: 50)
             .background(Color(.secondarySystemBackground))
     }
 }

@@ -2,6 +2,8 @@ import SwiftUI
 
 struct PhoneSettingsView: View {
     @EnvironmentObject private var store: TaskStore
+    /// 画面写真用：有料版の案内を開いた状態で始める
+    @State private var showPro = ScreenshotMode.screen == "pro"
 
     private func settingBinding<Value>(_ keyPath: WritableKeyPath<AppSettings, Value>) -> Binding<Value> {
         Binding(
@@ -160,6 +162,7 @@ struct PhoneSettingsView: View {
             }
             .themedListBackground()
             .navigationTitle("設定")
+            .navigationDestination(isPresented: $showPro) { PhoneProView() }
         }
     }
 }
