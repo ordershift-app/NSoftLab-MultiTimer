@@ -1,0 +1,128 @@
+import SwiftUI
+
+enum WatchRoute: Hashable {
+    case task(UUID)
+    case voice
+    case favorites
+}
+
+/// ホーム画面：タスクの一覧と残り時間、未完了の件数
+struct WatchHomeView: View {
+    @EnvironmentObject private var store: TaskStore
+    @State private var path: [WatchRoute] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                content(now: context.date)
+            }
+            .navigationTitle("タスク")
+            .navigationDestination(for: WatchRoute.self) { route in
+                switch route {
+                case .task(let id): WatchTaskDetailView(taskID: id)
+                case .voice: WatchVoiceAddView()
+                case .favorites: WatchFavoritesView()
+                }
+            }
+            .toolbar {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    NavigationLink(value: WatchRoute.voice) {
+                        Image(systemName: "mic.fill")
+                    }
+                    .accessibilityLabel("音声で登録")
+                    Spacer()
+                    NavigationLink(value: WatchRoute.favorites) {
+                        Image(systemName: "star.fill")
+                    }
+                    .accessibilityLabel("お気に入り")
+                }
+            }
+        }
+        .onChange(of: store.focusedTaskID) { _, id in
+            guard let id else { return }
+            path = [.task(id)]
+            store.focusedTaskID = nil
+        }
+    }
+
+    @ViewBuilder
+    private func content(now: Date) -> some View {
+        let tasks = store.activeTasks
+        if tasks.isEmpty {
+            VStack(spacing: 8) {
+                Image(systemName: "checkmark.circle")
+                    .font(.title)
+                    .foregroundStyle(.green)
+                Text("タスクはありません")
+                    .font(.headline)
+                Text("下のマイクかお気に入りから登録できます")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        } else {
+            List {
+                Section {
+                    ForEach(tasks) { task in
+                        NavigationLink(value: WatchRoute.task(task.id)) {
+                            WatchTaskRow(task: task, now: now)
+                        }
+                        .swipeActions(edge: .trailing) {
+                            Button {
+                                store.complete(task.id)
+                            } label: {
+                                Label("完了", systemImage: "checkmark")
+                            }
+                            .tint(.green)
+                        }
+                    }
+                } footer: {
+                    let overdue = store.overdueTasks(at: now).count
+                    HStack {
+                        Text("未完了")
+                        Spacer()
+                        Text("\(overdue) / \(tasks.count) 件")
+                            .foregroundStyle(overdue > 0 ? Color.red : Color.secondary)
+                    }
+                    .font(.footnote)
+                }
+            }
+        }
+    }
+}
+
+struct WatchTaskRow: View {
+    let task: TaskItem
+    let now: Date
+
+    var body: some View {
+        let overdue = task.isOverdue(at: now)
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(task.title)
+                    .font(.headline)
+                    .lineLimit(1)
+                if overdue {
+                    Text("未完了")
+                        .font(.caption2)
+                        .foregroundStyle(.red)
+                } else {
+                    Text("\(DurationFormatter.clock(task.dueDate)) まで")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 4)
+            if overdue {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(.red)
+                    .font(.title3)
+            } else {
+                Text(task.dueDate, style: .timer)
+                    .font(.title3.monospacedDigit())
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

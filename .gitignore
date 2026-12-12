@@ -1,0 +1,17 @@
+# XcodeGen が生成するので管理しない
+*.xcodeproj/
+*.xcworkspace/
+
+# Xcode / ビルド成果物
+build/
+DerivedData/
+TestResults/
+*.xcresult
+xcuserdata/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# OS
+.DS_Store
+Thumbs.db

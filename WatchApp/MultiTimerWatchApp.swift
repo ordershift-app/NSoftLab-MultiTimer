@@ -1,0 +1,17 @@
+import SwiftUI
+
+@main
+struct MultiTimerWatchApp: App {
+    @StateObject private var store = AppEnvironment.shared.store
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            WatchHomeView()
+                .environmentObject(store)
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { store.refresh() }
+                }
+        }
+    }
+}

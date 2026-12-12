@@ -1,0 +1,85 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: iPhone・Apple Watch のビルドとテスト
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode のバージョン
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E "iphonesimulator|watchsimulator" || true
+
+      - name: XcodeGen を入れる
+        run: brew install xcodegen
+
+      - name: Xcode プロジェクトを作る
+        run: xcodegen generate
+
+      - name: テストに使う iPhone シミュレーターを選ぶ
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, reverse=True):
+              if ".iOS-" not in runtime:
+                  continue
+              for d in devices[runtime]:
+                  if d["name"].startswith("iPhone"):
+                      print(d["udid"]); sys.exit(0)
+          sys.exit("iPhone シミュレーターが見つかりません")
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep "$UDID"
+
+      - name: iPhone アプリ（Watch アプリ同梱）をビルドしてテスト
+        env:
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          xcodebuild test \
+            -project MultiTimer.xcodeproj \
+            -scheme MultiTimer \
+            -destination "id=$SIM_UDID" \
+            -resultBundlePath TestResults/MultiTimer.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            > xcodebuild-test.log 2>&1 && status=0 || status=$?
+          grep -E "error:|Test Case .* (passed|failed)|Executed|\*\* TEST" xcodebuild-test.log || true
+          if [ "$status" -ne 0 ]; then tail -n 80 xcodebuild-test.log; fi
+          exit "$status"
+
+      - name: Apple Watch アプリ（文字盤ウィジェット込み）をビルド
+        run: |
+          xcodebuild build \
+            -project MultiTimer.xcodeproj \
+            -scheme MultiTimerWatch \
+            -destination "generic/platform=watchOS Simulator" \
+            CODE_SIGNING_ALLOWED=NO \
+            > xcodebuild-watch.log 2>&1 && status=0 || status=$?
+          grep -E "error:|\*\* BUILD" xcodebuild-watch.log || true
+          if [ "$status" -ne 0 ]; then tail -n 80 xcodebuild-watch.log; fi
+          exit "$status"
+
+      - name: 失敗したときのログを保存
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            xcodebuild-*.log
+            TestResults/
+          if-no-files-found: ignore

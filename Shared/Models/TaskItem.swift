@@ -1,0 +1,62 @@
+import Foundation
+
+/// タスクを登録した端末。通知はタスクを登録した端末だけが鳴らす（iPhone と Watch で二重に鳴らないようにするため）。
+enum DeviceKind: String, Codable, Sendable {
+    case phone
+    case watch
+
+    static var current: DeviceKind {
+        #if os(watchOS)
+        return .watch
+        #else
+        return .phone
+        #endif
+    }
+}
+
+enum TaskStatus: String, Codable, Sendable {
+    /// 時間待ち、または時間を過ぎて未完了
+    case active
+    /// 完了済み
+    case completed
+    /// 取り消し
+    case cancelled
+}
+
+/// タイマー付きのタスク。「時間を知らせる」だけでなく「完了」まで管理する。
+struct TaskItem: Identifiable, Codable, Hashable, Sendable {
+    var id: UUID
+    var title: String
+    var dueDate: Date
+    var createdAt: Date
+    var updatedAt: Date
+    var status: TaskStatus
+    var completedAt: Date?
+    var snoozeCount: Int
+    var origin: DeviceKind
+
+    init(
+        id: UUID = UUID(),
+        title: String,
+        dueDate: Date,
+        createdAt: Date = Date(),
+        origin: DeviceKind = .current
+    ) {
+        self.id = id
+        self.title = title
+        self.dueDate = dueDate
+        self.createdAt = createdAt
+        self.updatedAt = createdAt
+        self.status = .active
+        self.completedAt = nil
+        self.snoozeCount = 0
+        self.origin = origin
+    }
+
+    var isActive: Bool { status == .active }
+
+    /// 時間を過ぎても完了していない
+    func isOverdue(at now: Date) -> Bool {
+        status == .active && dueDate <= now
+    }
+}

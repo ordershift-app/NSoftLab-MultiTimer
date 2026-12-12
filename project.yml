@@ -1,0 +1,138 @@
+name: MultiTimer
+
+options:
+  bundleIdPrefix: com.nsoftlab
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  createIntermediateGroups: true
+  developmentLanguage: ja
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    # 実機ビルド時は Xcode の Signing & Capabilities で Team を選んでください
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  # ─────────────── iPhone アプリ ───────────────
+  MultiTimer:
+    type: application
+    platform: iOS
+    sources:
+      - path: iPhoneApp
+      - path: Shared
+    info:
+      path: iPhoneApp/Info.plist
+      properties:
+        CFBundleDisplayName: マルチタイマー
+        CFBundleDevelopmentRegion: ja
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        CFBundleURLTypes:
+          - CFBundleURLName: com.nsoftlab.multitimer
+            CFBundleURLSchemes: [multitimer]
+    entitlements:
+      path: iPhoneApp/MultiTimer.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.nsoftlab.multitimer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nsoftlab.multitimer
+        PRODUCT_NAME: MultiTimer
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - target: MultiTimerWatch
+
+  # ─────────────── Apple Watch アプリ ───────────────
+  MultiTimerWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: WatchApp
+      - path: Shared
+    info:
+      path: WatchApp/Info.plist
+      properties:
+        CFBundleDisplayName: マルチタイマー
+        CFBundleDevelopmentRegion: ja
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.nsoftlab.multitimer
+        WKRunsIndependentlyOfCompanionApp: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.nsoftlab.multitimer.watchkitapp
+            CFBundleURLSchemes: [multitimer]
+    entitlements:
+      path: WatchApp/MultiTimerWatch.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.nsoftlab.multitimer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nsoftlab.multitimer.watchkitapp
+        PRODUCT_NAME: MultiTimerWatch
+    dependencies:
+      - target: MultiTimerWatchWidget
+
+  # ─────────────── 文字盤（コンプリケーション） ───────────────
+  MultiTimerWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: WatchWidget
+      - path: Shared/Models
+      - path: Shared/Storage
+      - path: Shared/Logic/DurationFormatter.swift
+    info:
+      path: WatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: マルチタイマー
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: WatchWidget/MultiTimerWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.nsoftlab.multitimer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nsoftlab.multitimer.watchkitapp.widget
+        PRODUCT_NAME: MultiTimerWatchWidget
+
+  # ─────────────── テスト ───────────────
+  MultiTimerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: MultiTimer
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.nsoftlab.multitimer.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MultiTimer.app/MultiTimer"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  MultiTimer:
+    build:
+      targets:
+        MultiTimer: all
+        MultiTimerTests: [test]
+    test:
+      targets:
+        - MultiTimerTests
+      gatherCoverageData: true
+  MultiTimerWatch:
+    build:
+      targets:
+        MultiTimerWatch: all
