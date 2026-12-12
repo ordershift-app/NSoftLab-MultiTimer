@@ -11,7 +11,7 @@
 | 追加開発仕様書（文字盤・日時音声・カレンダー連携ほか） | **実装済み（2026-12-12）** | 自動テストは CI の結果を参照。実機確認はまだ |
 | GitHub でのビルド環境 | **稼働中・ビルド成功** | `ordershift-app/NSoftLab-MultiTimer`（非公開）、Xcode 16.4 |
 | Apple Watch 実機テスト | 未実施 | Mac と Apple Developer アカウントが必要 |
-| 広告・アプリ内課金 | 未実装 | 広告枠と開発用スイッチのみ |
+| 広告・アプリ内課金 | 実装済み・未確認 | AdMob バナー（試験用 ID）、StoreKit 2 の月額・年額。商品登録と本番 ID は未 |
 | App Store 公開 | 未実施 | |
 
 ## 2026-12-12 の作業
@@ -80,4 +80,4 @@ Windows では Swift のビルドができないため、GitHub Actions（macOS�
 
 1. Mac で実機（iPhone＋Apple Watch）に入れて操作性を確かめる（[TEST_PLAN.md](TEST_PLAN.md) の 2 章）
 2. 正式名称・アイコン
-3. StoreKit 2 でアプリ内課金、広告 SDK
+3. App Store Connect でサブスク商品を登録、AdMob の本番 ID、プライバシーポリシーのページ
