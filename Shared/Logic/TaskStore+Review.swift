@@ -14,6 +14,8 @@ struct ShiftReview: Equatable, Sendable {
     var done: [TaskItem]
     /// 取り消したもの
     var cancelled: [TaskItem]
+    /// 申し送ったもの
+    var handedOver: [TaskItem] = []
     /// 気になったこと・特徴的だったこと（時刻順）
     var notes: [ShiftNote] = []
 
@@ -29,6 +31,15 @@ struct ShiftReview: Equatable, Sendable {
             if let note = task.note, !note.isEmpty { line += "（\(note)）" }
             line += task.isOpenEnded ? " やりかけ" : " \(DurationFormatter.clock(task.dueDate, calendar: calendar))〜未完了"
             lines.append(line)
+        }
+        if !handedOver.isEmpty {
+            lines.append("")
+            lines.append("■ 申し送ったこと（\(handedOver.count)件）")
+            for task in handedOver {
+                var line = "・\(task.title)"
+                if let note = task.note, !note.isEmpty { line += "（\(note)）" }
+                lines.append(line)
+            }
         }
         if !upcoming.isEmpty {
             lines.append("")
@@ -105,7 +116,10 @@ extension TaskStore {
                 .filter { $0.status == .completed && ($0.completedAt ?? .distantPast) >= since }
                 .sorted { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) },
             cancelled: live
-                .filter { $0.status == .cancelled && ($0.completedAt ?? .distantPast) >= since }
+                .filter { $0.status == .cancelled && !$0.isHandedOver && ($0.completedAt ?? .distantPast) >= since }
+                .sorted { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) },
+            handedOver: live
+                .filter { $0.isHandedOver && ($0.completedAt ?? .distantPast) >= since }
                 .sorted { ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast) },
             notes: state.notes
                 .filter { !$0.deleted && $0.createdAt >= since }

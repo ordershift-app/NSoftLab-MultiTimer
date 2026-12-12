@@ -16,7 +16,7 @@ struct WatchTaskDetailView: View {
                             .multilineTextAlignment(.center)
 
                         if !task.isActive {
-                            Label(task.status == .completed ? "完了済み" : "取り消し済み",
+                            Label(task.status == .completed ? "完了済み" : task.isHandedOver ? "申し送り済み" : "取り消し済み",
                                   systemImage: "checkmark.circle")
                                 .foregroundStyle(.secondary)
                         } else if task.isOpenEnded {

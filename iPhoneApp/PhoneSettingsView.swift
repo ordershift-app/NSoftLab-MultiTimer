@@ -130,7 +130,7 @@ struct PhoneSettingsView: View {
                 } header: {
                     Text("文字盤・ロック画面")
                 } footer: {
-                    Text("オンにすると、Apple Watch の文字盤と iPhone のロック画面には「やりかけ」「次のタスク」とだけ表示します。人に見られる場所で使うときに。")
+                    Text("オンにすると、Apple Watch の文字盤と iPhone のロック画面には「やりかけ」「次のタスク」とだけ表示し、どこまでやったかのメモも出しません。通知の中身まで隠すには、iPhone の設定 → 通知 →「プレビューを表示」を「ロックされていないときのみ」にしてください。")
                 }
 
                 Section {

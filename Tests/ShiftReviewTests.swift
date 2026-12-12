@@ -254,4 +254,66 @@ final class ShiftReviewTests: XCTestCase {
         store.refresh()
         XCTAssertTrue(store.state.notes.isEmpty)
     }
+
+    // MARK: - 勤務の終わりの扱い
+
+    func testHandOverRemovesFromRemainingButKeepsRecord() throws {
+        let store = makeStore()
+        store.startShift(end: clock.addingTimeInterval(8 * 3600))
+        let task = try store.addOpenTask(title: "家族へ連絡")
+        store.handOver(task.id)
+        let review = store.shiftReview(at: clock)
+        XCTAssertTrue(review.remaining.isEmpty)
+        XCTAssertTrue(review.cancelled.isEmpty, "取り消しとは分ける")
+        XCTAssertEqual(review.handedOver.map(\.title), ["家族へ連絡"])
+        XCTAssertTrue(review.handoverText(now: clock).contains("■ 申し送ったこと（1件）"))
+        XCTAssertTrue(nudges().isEmpty)
+        XCTAssertNotNil(store.currentUndo(at: clock), "申し送りも取り消せる")
+    }
+
+    func testEndShiftCarryOverKeepsTasksButStopsNudgesUntilNextShift() throws {
+        let store = makeStore()
+        store.startShift(end: clock.addingTimeInterval(8 * 3600))
+        try store.addOpenTask(title: "記録")
+        store.endShift(remaining: .carryOver)
+        XCTAssertEqual(store.activeTasks.count, 1, "持ち越しても消さない")
+        XCTAssertEqual(store.activeTasks.first?.isCarriedOver, true)
+        XCTAssertTrue(nudges().isEmpty, "勤務外は知らせない")
+
+        clock = clock.addingTimeInterval(16 * 3600)
+        store.startShift(end: clock.addingTimeInterval(8 * 3600))
+        XCTAssertEqual(store.activeTasks.first?.isCarriedOver, false)
+        XCTAssertFalse(nudges().isEmpty, "次の勤務で知らせが戻る")
+    }
+
+    func testEndShiftHandOverAll() throws {
+        let store = makeStore()
+        store.startShift(end: clock.addingTimeInterval(8 * 3600))
+        try store.addOpenTask(title: "記録")
+        try store.addTask(title: "巡回", dueDate: clock.addingTimeInterval(60))
+        clock = clock.addingTimeInterval(5 * 60)
+        store.endShift(remaining: .handOverAll)
+        XCTAssertTrue(store.activeTasks.isEmpty)
+        XCTAssertEqual(store.shiftReview(at: clock).handedOver.count, 2)
+    }
+
+    func testHiddenNamesKeepNoteOutOfNudge() throws {
+        let store = makeStore()
+        var settings = store.state.settings
+        settings.hideTaskNamesOnWatchFace = true
+        store.updateSettings(settings)
+        let task = try store.addOpenTask(title: "点滴確認")
+        store.setNote(task.id, "ルートまで")
+        XCTAssertEqual(nudges().first?.title, "やりかけ：点滴確認")
+    }
+
+    func testFreePlanAllowsThreeTemplates() throws {
+        let store = makeStore()
+        let item = TemplateItem(title: "検温", timing: .after(600))
+        for i in 0..<3 { try store.addTemplate(name: "テンプレート\(i)", items: [item]) }
+        XCTAssertThrowsError(try store.addTemplate(name: "4つめ", items: [item])) {
+            XCTAssertEqual($0 as? TaskError, .templateLimit(3))
+        }
+        XCTAssertNoThrow(try makeStore(pro: true).addTemplate(name: "有料版", items: [item]))
+    }
 }

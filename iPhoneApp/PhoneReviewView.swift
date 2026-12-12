@@ -7,6 +7,7 @@ struct PhoneReviewView: View {
     @State private var shiftEnd = PhoneReviewView.defaultShiftEnd()
     @State private var showStart = false
     @State private var newNote = ""
+    @State private var askEnd = false
     @State private var editing: ShiftNote?
     @State private var editText = ""
     @FocusState private var noteFocused: Bool
@@ -28,6 +29,8 @@ struct PhoneReviewView: View {
                                 .swipeActions {
                                     Button("完了") { store.complete(task.id) }
                                         .tint(Theme.swipePrimary)
+                                    Button("申し送り") { store.handOver(task.id) }
+                                        .tint(Theme.swipeSecondary)
                                 }
                         }
                     } header: {
@@ -35,7 +38,7 @@ struct PhoneReviewView: View {
                             .foregroundStyle(review.remaining.isEmpty ? Color.secondary : Theme.overdue)
                     } footer: {
                         if !review.remaining.isEmpty {
-                            Text("終わっていれば左にスワイプして完了。続きを頼むものは申し送りへ。")
+                            Text("左にスワイプして、終わったものは「完了」、次の人に頼んだものは「申し送り」。")
                         }
                     }
 
@@ -83,6 +86,12 @@ struct PhoneReviewView: View {
                             Text("まだありません").foregroundStyle(.secondary)
                         }
                         ForEach(review.done) { ReviewRow(task: $0, kind: .done) }
+                    }
+
+                    if !review.handedOver.isEmpty {
+                        Section("申し送ったこと（\(review.handedOver.count)件）") {
+                            ForEach(review.handedOver) { ReviewRow(task: $0, kind: .handedOver) }
+                        }
                     }
 
                     if !review.cancelled.isEmpty {
@@ -133,7 +142,20 @@ struct PhoneReviewView: View {
         Section {
             if let shift = store.activeShift(at: now) {
                 LabeledContent("勤務中", value: "\(DurationFormatter.clock(shift.start))〜\(DurationFormatter.clock(shift.end))")
-                Button("勤務を終える") { store.endShift() }
+                Button("勤務を終える") {
+                    if store.shiftReview(at: now).remaining.isEmpty {
+                        store.endShift()
+                    } else {
+                        askEnd = true
+                    }
+                }
+                .confirmationDialog("残っていることが\(store.shiftReview(at: now).remaining.count)件あります", isPresented: $askEnd, titleVisibility: .visible) {
+                    Button("すべて申し送った（一覧から外す）") { store.endShift(remaining: .handOverAll) }
+                    Button("次の勤務へ持ち越す（勤務外は知らせない）") { store.endShift(remaining: .carryOver) }
+                    Button("戻る", role: .cancel) {}
+                } message: {
+                    Text("1件ずつ分けるときは、戻って左にスワイプしてください。")
+                }
             } else if showStart {
                 DatePicker("終わる時刻", selection: $shiftEnd, in: now..., displayedComponents: [.date, .hourAndMinute])
                 Button("この時刻までの勤務を始める") {
@@ -169,7 +191,7 @@ struct PhoneReviewView: View {
 }
 
 private struct ReviewRow: View {
-    enum Kind { case remaining, upcoming, done, cancelled }
+    enum Kind { case remaining, upcoming, done, cancelled, handedOver }
     let task: TaskItem
     let kind: Kind
 
@@ -194,13 +216,16 @@ private struct ReviewRow: View {
     private var detail: String {
         switch kind {
         case .remaining:
-            return task.isOpenEnded ? "やりかけ" : "\(DurationFormatter.clock(task.dueDate))〜未完了"
+            let base = task.isOpenEnded ? "やりかけ" : "\(DurationFormatter.clock(task.dueDate))〜未完了"
+            return task.isCarriedOver ? "持ち越し・" + base : base
         case .upcoming:
             return DurationFormatter.clock(task.dueDate)
         case .done:
             return task.completedAt.map { "\(DurationFormatter.clock($0)) 完了" } ?? "完了"
         case .cancelled:
             return "取り消し"
+        case .handedOver:
+            return "申し送り"
         }
     }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 /// 申し送り前の確認（Watch）：残っていること・やったこと・勤務の開始と終了
 struct WatchReviewView: View {
     @EnvironmentObject private var store: TaskStore
+    @State private var askEnd = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -12,7 +13,9 @@ struct WatchReviewView: View {
                     if let shift = store.activeShift(at: context.date) {
                         Text("勤務中 \(DurationFormatter.clock(shift.start))〜\(DurationFormatter.clock(shift.end))")
                             .font(.caption2)
-                        Button("勤務を終える") { store.endShift() }
+                        Button("勤務を終える") {
+                            if review.remaining.isEmpty { store.endShift() } else { askEnd = true }
+                        }
                     } else {
                         NavigationLink("勤務を始める") { WatchShiftStartView() }
                     }
@@ -25,13 +28,15 @@ struct WatchReviewView: View {
                     ForEach(review.remaining) { task in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(task.title).font(.headline).lineLimit(1)
-                            Text(task.isOpenEnded ? (task.note ?? "やりかけ") : "\(DurationFormatter.clock(task.dueDate))〜未完了")
+                            Text((task.isCarriedOver ? "持ち越し・" : "") + (task.isOpenEnded ? (task.note ?? "やりかけ") : "\(DurationFormatter.clock(task.dueDate))〜未完了"))
                                 .font(.caption2)
                                 .foregroundStyle(task.isOpenEnded ? Color.secondary : Theme.overdue)
                         }
                         .swipeActions {
                             Button { store.complete(task.id) } label: { Label("完了", systemImage: "checkmark") }
                                 .tint(Theme.swipePrimary)
+                            Button { store.handOver(task.id) } label: { Label("申し送り", systemImage: "arrowshape.turn.up.right") }
+                                .tint(Theme.swipeSecondary)
                         }
                     }
                 }
@@ -71,6 +76,11 @@ struct WatchReviewView: View {
             }
         }
         .navigationTitle("申し送り前")
+        .confirmationDialog("残っていることがあります", isPresented: $askEnd, titleVisibility: .visible) {
+            Button("すべて申し送った") { store.endShift(remaining: .handOverAll) }
+            Button("次の勤務へ持ち越す") { store.endShift(remaining: .carryOver) }
+            Button("戻る", role: .cancel) {}
+        }
     }
 }
 

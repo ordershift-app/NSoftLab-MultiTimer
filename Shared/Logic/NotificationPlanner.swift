@@ -117,7 +117,9 @@ enum NotificationPlanner {
     /// 「はじめは早めに」がオンなら 5 分後・さらに 10 分後、その後は設定の間隔。
     /// 一時停止中・知らせない時間帯は鳴らさず、勤務中なら勤務の終わりで止める。
     private static func nudges(_ input: Input, pauseUntil: Date?) -> [PlannedNotification] {
-        let open = input.ownTasks.filter { $0.isActive && $0.isOpenEnded }
+        // 持ち越したものは、次に勤務を始めるまで知らせない
+        let onShift = input.shift?.isActive(at: input.now) == true
+        let open = input.ownTasks.filter { $0.isActive && $0.isOpenEnded && (onShift || !$0.isCarriedOver) }
         guard let base = open.map(\.dueDate).min() else { return [] }
         let settings = input.settings
         let interval = Double(max(1, settings.nudgeIntervalMinutes) * 60)
@@ -157,7 +159,8 @@ enum NotificationPlanner {
             let due = open.filter { $0.dueDate < slot }
             guard let named = due.min(by: { $0.createdAt < $1.createdAt }) else { continue }
             var title = "やりかけ：\(named.title)"
-            if let note = named.note, !note.isEmpty { title += "（\(note)）" }
+            // 名前を隠す設定のときは、ロック画面に出る通知にもメモを添えない
+            if !settings.hideTaskNamesOnWatchFace, let note = named.note, !note.isEmpty { title += "（\(note)）" }
             result.append(PlannedNotification(
                 id: "nudge-\(Int(slot.timeIntervalSince1970))",
                 kind: .nudge,

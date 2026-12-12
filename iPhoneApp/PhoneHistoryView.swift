@@ -82,10 +82,15 @@ private struct HistoryRow: View {
 
     var body: some View {
         HStack {
-            Image(systemName: task.status == .completed ? "checkmark.circle.fill" : "xmark.circle")
+            Image(systemName: task.status == .completed ? "checkmark.circle.fill" : task.isHandedOver ? "arrowshape.turn.up.right.circle" : "xmark.circle")
                 .foregroundStyle(task.status == .completed ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title)
+                if task.isHandedOver {
+                    Text("申し送り")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if task.snoozeCount > 0 {
                     Text("あとで通知 \(task.snoozeCount)回")
                         .font(.caption)

@@ -32,13 +32,15 @@ struct OpenTasksActivityAttributes: ActivityAttributes {
             let open = active.filter(\.isOpenEnded).sorted { $0.createdAt < $1.createdAt }
             let overdue = active.filter { $0.isOverdue(at: now) }.sorted { $0.dueDate < $1.dueDate }
             guard let first = overdue.first ?? open.first else { return nil }
+            let hide = state.settings.hideTaskNamesOnWatchFace
+            // 隠す設定のときは、名前もメモも表示用のデータに入れない
             return ContentState(
-                title: first.title,
-                note: first.note,
+                title: hide ? "" : first.title,
+                note: hide ? nil : first.note,
                 since: first.isOpenEnded ? first.createdAt : first.dueDate,
                 openCount: open.count,
                 overdueCount: overdue.count,
-                hideNames: state.settings.hideTaskNamesOnWatchFace,
+                hideNames: hide,
                 paused: (state.pauseUntil ?? .distantPast) > now
             )
         }

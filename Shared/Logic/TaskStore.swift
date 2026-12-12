@@ -242,6 +242,16 @@ final class TaskStore: ObservableObject {
     }
 
     /// 取り消し（削除）。カレンダーの予定は消さない
+    /// 申し送った：次の人に引き継いだので、自分の一覧と知らせから外す（取り消しとは分けて残す）
+    func handOver(_ id: UUID) {
+        updateActiveTask(id, undoMessage: "申し送りにしました") { task, current in
+            task.status = .cancelled
+            task.handedOver = true
+            task.carriedOver = nil
+            task.completedAt = current
+        }
+    }
+
     func cancel(_ id: UUID) {
         updateActiveTask(id, undoMessage: "取り消しました") { task, current in
             task.status = .cancelled
@@ -391,19 +401,45 @@ final class TaskStore: ObservableObject {
         return shift
     }
 
-    /// 勤務を始める。終わる予定の時刻の少し前に「申し送り前の確認」を知らせる
+    /// 勤務を終えるときの、残っていることの扱い
+    enum ShiftEndChoice: Sendable {
+        /// すべて申し送った（一覧から外す）
+        case handOverAll
+        /// 次の勤務へ持ち越す（残し、勤務外は知らせない）
+        case carryOver
+    }
+
+    /// 勤務を始める。終わる予定の時刻の少し前に「申し送り前の確認」を知らせる。
+    /// 前の勤務から持ち越したものは、ふつうのやりかけ・未完了に戻す。
     func startShift(end: Date) {
         let current = now()
         guard end > current else { return }
+        for i in state.tasks.indices where state.tasks[i].isActive && state.tasks[i].isCarriedOver {
+            state.tasks[i].carriedOver = nil
+            state.tasks[i].updatedAt = current
+        }
         state.shift = ShiftSession(start: current, end: end)
         state.shiftUpdatedAt = current
         commit()
     }
 
-    /// 勤務を終える（申し送り前の一覧は、この勤務の分を見られる）
-    func endShift() {
+    /// 勤務を終える（申し送り前の一覧は、この勤務の分を見られる）。
+    /// 残っていることは消さず、申し送ったか持ち越すかを選んでもらう。
+    func endShift(remaining choice: ShiftEndChoice = .carryOver) {
         guard var shift = state.shift, shift.endedAt == nil else { return }
         let current = now()
+        let remainingIDs = Set(shiftReview(at: current).remaining.map(\.id))
+        for i in state.tasks.indices where remainingIDs.contains(state.tasks[i].id) {
+            switch choice {
+            case .handOverAll:
+                state.tasks[i].status = .cancelled
+                state.tasks[i].handedOver = true
+                state.tasks[i].completedAt = current
+            case .carryOver:
+                state.tasks[i].carriedOver = true
+            }
+            state.tasks[i].updatedAt = current
+        }
         shift.endedAt = current
         state.shift = shift
         state.shiftUpdatedAt = current
@@ -445,6 +481,9 @@ final class TaskStore: ObservableObject {
 
     func addTemplate(name: String, items: [TemplateItem]) throws {
         guard !items.isEmpty else { throw TaskError.emptyTemplate }
+        if let max = limits.maxTemplates, state.templates.count >= max {
+            throw TaskError.templateLimit(max)
+        }
         state.templates.append(TaskTemplate(name: Self.normalizedTitle(name), items: items))
         touchTemplates()
     }

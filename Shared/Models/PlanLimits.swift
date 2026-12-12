@@ -4,6 +4,7 @@ import Foundation
 struct PlanLimits: Equatable, Sendable {
     static let freeMaxActiveTasks = 3
     static let freeMaxFavorites = 5
+    static let freeMaxTemplates = 3
     static let freeHistoryRetentionDays = 7
 
     let isPro: Bool
@@ -22,6 +23,8 @@ struct PlanLimits: Equatable, Sendable {
     var showsPhoneAds: Bool { !isPro }
     /// テンプレートの一括登録。無料版でも使える（同時登録の件数上限の中で）
     var allowsTemplates: Bool { true }
+    /// 作れるテンプレートの数。nil は無制限
+    var maxTemplates: Int? { isPro ? nil : Self.freeMaxTemplates }
     /// カレンダーの手動の取り込み・書き出し
     var allowsManualCalendarSync: Bool { true }
     /// カレンダーの自動の取り込み・書き出し（双方向の自動同期）
@@ -40,6 +43,7 @@ struct PlanLimits: Equatable, Sendable {
 enum TaskError: LocalizedError, Equatable {
     case activeTaskLimit(Int)
     case favoriteLimit(Int)
+    case templateLimit(Int)
     case proOnly
     case pastDate
     case invalidDuration
@@ -58,6 +62,8 @@ enum TaskError: LocalizedError, Equatable {
             return "無料版で同時に動かせるタスクは\(max)件までです。完了してから登録してください。"
         case .favoriteLimit(let max):
             return "無料版で登録できるお気に入りは\(max)種類までです。"
+        case .templateLimit(let max):
+            return "無料版で作れるテンプレートは\(max)種類までです。"
         case .proOnly:
             return "この機能は有料版で使えます。"
         case .pastDate:
