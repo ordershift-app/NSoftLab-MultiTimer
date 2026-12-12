@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Xcode のバージョン
         run: |
@@ -58,7 +58,7 @@ jobs:
             -resultBundlePath TestResults/MultiTimer.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             > xcodebuild-test.log 2>&1 && status=0 || status=$?
-          grep -E "error:|Test Case .* (passed|failed)|Executed|\*\* TEST" xcodebuild-test.log || true
+          grep -iE "error:|Test Case .* (passed|failed)|Executed|\*\* TEST" xcodebuild-test.log || true
           if [ "$status" -ne 0 ]; then tail -n 80 xcodebuild-test.log; fi
           exit "$status"
 

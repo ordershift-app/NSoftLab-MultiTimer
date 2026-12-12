@@ -7,8 +7,8 @@
 | プライバシー設計 | 確定 | [PRIVACY.md](PRIVACY.md) |
 | 画面・操作設計 | 基本設計完了 | |
 | プログラム作成 | **作り直し完了（2026-12-12）** | 仕様表の全機能を実装。下記参照 |
-| 追加機能の実装 | **実装済み・未検証** | CI でのビルド・テスト通過が次の確認点 |
-| GitHub でのビルド環境 | **作成済み・未実行** | `.github/workflows/build.yml` |
+| 追加機能の実装 | **実装済み・自動テスト通過** | 実機での操作確認はまだ |
+| GitHub でのビルド環境 | **稼働中・ビルド成功** | `ordershift-app/NSoftLab-MultiTimer`（非公開）、Xcode 16.4 |
 | Apple Watch 実機テスト | 未実施 | Mac と Apple Developer アカウントが必要 |
 | 広告・アプリ内課金 | 未実装 | 広告枠と開発用スイッチのみ |
 | App Store 公開 | 未実施 | |
@@ -23,11 +23,11 @@
 - テスト：音声の読み取り 15 件、タスク管理 20 件ほど
 - GitHub Actions：XcodeGen でプロジェクト生成 → iPhone（Watch 同梱）をビルドしてテスト → Watch 単体をビルド
 
-**この時点では一度もコンパイルしていない**（Windows では Swift のビルドができないため）。最初の CI 実行で出るエラーを直すところから始める。
+Windows では Swift のビルドができないため、GitHub Actions（macOS・Xcode 16.4）で確認した。
+最初の実行で iPhone アプリ（Watch 同梱）のビルド、テスト 38 件、Watch 単体のビルドがすべて通った。
 
 ## 次にやること
 
-1. GitHub に（非公開の）リポジトリを作って送り、CI を通す
-2. Mac で実機（iPhone＋Apple Watch）に入れて操作性を確かめる（[TEST_PLAN.md](TEST_PLAN.md)）
-3. 正式名称・アイコン
-4. StoreKit 2 でアプリ内課金、広告 SDK
+1. Mac で実機（iPhone＋Apple Watch）に入れて操作性を確かめる（[TEST_PLAN.md](TEST_PLAN.md)）
+2. 正式名称・アイコン
+3. StoreKit 2 でアプリ内課金、広告 SDK
