@@ -10,6 +10,7 @@ struct MultiTimerWatchApp: App {
             WatchHomeView()
                 .environmentObject(store)
                 .tint(store.state.settings.themeColor.color)
+                .environment(\.locale, Locale(identifier: "ja_JP"))
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { store.refresh() }
                 }

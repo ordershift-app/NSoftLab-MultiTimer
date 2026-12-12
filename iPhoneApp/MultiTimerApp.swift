@@ -10,6 +10,7 @@ struct MultiTimerApp: App {
             PhoneRootView()
                 .environmentObject(store)
                 .tint(store.state.settings.themeColor.color)
+                .environment(\.locale, Locale(identifier: "ja_JP"))
                 .preferredColorScheme(store.state.settings.appearance.colorScheme)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { store.refresh() }
