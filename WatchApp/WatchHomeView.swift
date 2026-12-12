@@ -29,12 +29,14 @@ struct WatchHomeView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink(value: WatchRoute.voice) {
                         Image(systemName: "mic.fill")
+                            .foregroundStyle(.black)
                     }
                     .accessibilityLabel("音声で登録")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink(value: WatchRoute.favorites) {
                         Image(systemName: "star.fill")
+                            .foregroundStyle(.black)
                     }
                     .accessibilityLabel("お気に入り")
                 }
