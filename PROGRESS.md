@@ -11,7 +11,7 @@
 | 追加開発仕様書（文字盤・日時音声・カレンダー連携ほか） | **実装済み（2026-12-12）** | 自動テストは CI の結果を参照。実機確認はまだ |
 | GitHub でのビルド環境 | **稼働中・ビルド成功** | `ordershift-app/NSoftLab-MultiTimer`（非公開）、Xcode 16.4 |
 | Apple Watch 実機テスト | 未実施 | Mac と Apple Developer アカウントが必要 |
-| 広告・アプリ内課金 | 実装済み・未確認 | AdMob バナー（試験用 ID）、StoreKit 2 の月額・年額。商品登録と本番 ID は未 |
+| 料金 | **完全無料（2026-12-13）** | 有料版・課金・Google の広告をやめた。画面下は自社の案内（オーダーシフト）だけ |
 | App Store 公開 | 未実施 | |
 
 ## 2026-12-12 の作業
@@ -81,3 +81,20 @@ Windows では Swift のビルドができないため、GitHub Actions（macOS�
 1. Mac で実機（iPhone＋Apple Watch）に入れて操作性を確かめる（[TEST_PLAN.md](TEST_PLAN.md) の 2 章）
 2. 正式名称・アイコン
 3. App Store Connect でサブスク商品を登録、AdMob の本番 ID、プライバシーポリシーのページ
+
+## 2026-12-13 完全無料にし、申し送りの機能をなくした
+
+本人の判断：
+- 申し送りは、看護師は私物のスマホでしない・一般の人はしないので、使う人がいない → なくす。勤務の開始・終了も一緒になくす
+- 広告で稼ぐより、会社（N Soft Lab）を知ってもらう広告費と考える → 完全無料。画面下はよその会社の広告ではなく、自社の案内（オーダーシフト）だけ
+
+やったこと：
+- 有料版・課金（`PurchaseService`）・有料版の画面（`PhoneProView`）・Google の広告（`AdBanner`、AdMob の部品、`SKAdNetworkItems`）を外した。前の作りは `docs/archive/*.swift.txt` にしまってある（戻すときは拡張子を戻し、`project.yml` に AdMob の package を足す）
+- `PlanLimits` は上限なしに（取り消しの秒数・一時停止の最長だけ残す）。上限の失敗（`TaskError` の上限・有料版のみ）をなくした。履歴は期限なし
+- 画面下は `HouseBanner`（タスク・履歴・設定だけ。押すと Safari で https://ordershift.nsoftlab.jp/）。決まりは `BannerPolicy`
+- 申し送り前の確認（`PhoneReviewView`・`WatchReviewView`）、勤務（`ShiftSession`）、勤務中のメモ（`ShiftNote`）、申し送り・持ち越し、勤務の終わりの通知、`multitimer://review` をなくした。振り返りは `TaskStore+Insights.swift` に残した
+- 設定に「このアプリについて」（無料であること・プライバシーポリシー・利用規約・オーダーシフトへのリンク）
+- テスト：上限・有料版・申し送りのテストを、上限なし・自社の案内・前の保存データが読めることのテストに置き換えた（`BannerPolicyTests`・`NudgeInsightsTests`）
+- 仕様書・プライバシー・説明文（`docs/APP_STORE_TEXT.md`）・README・テスト計画・変更履歴を直した
+
+まだ：GitHub Actions でのビルドとテストの結果（Windows ではビルドできない）。画面写真の撮り直し。実機での確認。

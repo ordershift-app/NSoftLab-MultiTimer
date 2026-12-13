@@ -7,7 +7,7 @@ struct AppSettings: Codable, Equatable, Sendable {
     var renotifyCount: Int = 3
     /// 「あとで通知」で延ばす時間（分）
     var snoozeMinutes: Int = 5
-    /// 勤務別モード（有料版）。nil は指定なし
+    /// 勤務別モード。nil は指定なし
     var currentMode: WorkMode?
     /// テーマカラー（ボタンや残り時間の色）
     var themeColor: ThemeColor = .mono
@@ -21,8 +21,6 @@ struct AppSettings: Codable, Equatable, Sendable {
     var nudgeQuietHoursEnabled = false
     var nudgeQuietStartHour = 22
     var nudgeQuietEndHour = 7
-    /// 勤務が終わる何分前に「申し送り前の確認」を知らせるか（0 で知らせない）
-    var shiftEndReminderMinutes = 30
     /// iPhone のロック画面・ダイナミックアイランドに、やりかけを出し続ける
     var liveActivityEnabled = true
     /// 職種（追加画面の「よく使う項目」を切り替える）
@@ -43,7 +41,7 @@ struct AppSettings: Codable, Equatable, Sendable {
     var calendarExportCalendarID: String?
     /// 取り込むカレンダー。空なら取り込まない
     var calendarImportCalendarIDs: [String] = []
-    /// 自動で取り込み・書き出しをする（有料版）
+    /// 自動で取り込み・書き出しをする
     var calendarAutoSync = false
 }
 
@@ -114,7 +112,6 @@ extension AppSettings {
         nudgeQuietHoursEnabled = try c.decodeIfPresent(Bool.self, forKey: .nudgeQuietHoursEnabled) ?? d.nudgeQuietHoursEnabled
         nudgeQuietStartHour = try c.decodeIfPresent(Int.self, forKey: .nudgeQuietStartHour) ?? d.nudgeQuietStartHour
         nudgeQuietEndHour = try c.decodeIfPresent(Int.self, forKey: .nudgeQuietEndHour) ?? d.nudgeQuietEndHour
-        shiftEndReminderMinutes = try c.decodeIfPresent(Int.self, forKey: .shiftEndReminderMinutes) ?? d.shiftEndReminderMinutes
         liveActivityEnabled = try c.decodeIfPresent(Bool.self, forKey: .liveActivityEnabled) ?? d.liveActivityEnabled
         occupation = (try? c.decodeIfPresent(Occupation.self, forKey: .occupation)) ?? d.occupation
         hideTaskNamesOnWatchFace = try c.decodeIfPresent(Bool.self, forKey: .hideTaskNamesOnWatchFace) ?? d.hideTaskNamesOnWatchFace
@@ -136,9 +133,7 @@ struct AppState: Codable, Equatable, Sendable {
     var favoritesUpdatedAt: Date = .distantPast
     var settings = AppSettings()
     var settingsUpdatedAt: Date = .distantPast
-    var isPro: Bool = false
-    var isProUpdatedAt: Date = .distantPast
-    /// 繰り返し予定（有料版）
+    /// 繰り返し予定
     var schedules: [Schedule] = []
     /// 通知の一時停止。この日時まで通知しない（nil は停止していない）
     var pauseUntil: Date?
@@ -148,11 +143,6 @@ struct AppState: Codable, Equatable, Sendable {
     /// 一括登録のテンプレート
     var templates: [TaskTemplate] = []
     var templatesUpdatedAt: Date = .distantPast
-    /// いまの勤務（または直近の勤務）
-    var shift: ShiftSession?
-    var shiftUpdatedAt: Date = .distantPast
-    /// 勤務中のメモ（気になったこと・特徴的だったこと）
-    var notes: [ShiftNote] = []
 }
 
 extension AppState {
@@ -164,17 +154,12 @@ extension AppState {
         favoritesUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .favoritesUpdatedAt) ?? d.favoritesUpdatedAt
         settings = try c.decodeIfPresent(AppSettings.self, forKey: .settings) ?? d.settings
         settingsUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .settingsUpdatedAt) ?? d.settingsUpdatedAt
-        isPro = try c.decodeIfPresent(Bool.self, forKey: .isPro) ?? d.isPro
-        isProUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .isProUpdatedAt) ?? d.isProUpdatedAt
         schedules = try c.decodeIfPresent([Schedule].self, forKey: .schedules) ?? d.schedules
         pauseUntil = try c.decodeIfPresent(Date.self, forKey: .pauseUntil)
         pauseOrigin = try c.decodeIfPresent(DeviceKind.self, forKey: .pauseOrigin)
         pauseUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .pauseUpdatedAt) ?? d.pauseUpdatedAt
         templates = try c.decodeIfPresent([TaskTemplate].self, forKey: .templates) ?? d.templates
         templatesUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .templatesUpdatedAt) ?? d.templatesUpdatedAt
-        shift = try c.decodeIfPresent(ShiftSession.self, forKey: .shift)
-        shiftUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .shiftUpdatedAt) ?? d.shiftUpdatedAt
-        notes = try c.decodeIfPresent([ShiftNote].self, forKey: .notes) ?? d.notes
     }
 
     /// もう一方の端末から届いたデータを取り込む。
@@ -202,17 +187,6 @@ extension AppState {
             return $0.id.uuidString < $1.id.uuidString
         }
 
-        var notesByID: [UUID: ShiftNote] = [:]
-        for note in notes { notesByID[note.id] = note }
-        for note in other.notes {
-            if let mine = notesByID[note.id], mine.updatedAt >= note.updatedAt { continue }
-            notesByID[note.id] = note
-        }
-        notes = notesByID.values.sorted {
-            if $0.createdAt != $1.createdAt { return $0.createdAt < $1.createdAt }
-            return $0.id.uuidString < $1.id.uuidString
-        }
-
         if other.favoritesUpdatedAt > favoritesUpdatedAt {
             favorites = other.favorites
             favoritesUpdatedAt = other.favoritesUpdatedAt
@@ -226,33 +200,16 @@ extension AppState {
             pauseOrigin = other.pauseOrigin
             pauseUpdatedAt = other.pauseUpdatedAt
         }
-        if other.shiftUpdatedAt > shiftUpdatedAt {
-            shift = other.shift
-            shiftUpdatedAt = other.shiftUpdatedAt
-        }
         if other.templatesUpdatedAt > templatesUpdatedAt {
             templates = other.templates
             templatesUpdatedAt = other.templatesUpdatedAt
         }
-        if other.isProUpdatedAt > isProUpdatedAt {
-            isPro = other.isPro
-            isProUpdatedAt = other.isProUpdatedAt
-        }
     }
 
-    /// 保存期間を過ぎた履歴（完了・取り消し済み）を消す。retentionDays が nil なら無制限。
-    mutating func prune(now: Date, retentionDays: Int?) {
-        guard let days = retentionDays else { return }
-        let limit = now.addingTimeInterval(-Double(days) * 24 * 60 * 60)
-        tasks.removeAll { !$0.isActive && ($0.completedAt ?? $0.updatedAt) < limit }
-        notes.removeAll { $0.createdAt < limit }
-    }
-
-    /// 元に戻すで消したタスクの印を 1 日たったら消す（無料・有料に関係なく）
+    /// 元に戻すで消したタスクの印を 1 日たったら消す
     mutating func pruneRemoved(now: Date) {
         let limit = now.addingTimeInterval(-24 * 60 * 60)
         tasks.removeAll { $0.status == .removed && $0.updatedAt < limit }
-        notes.removeAll { $0.deleted && $0.updatedAt < limit }
     }
 
     /// 同期で送る分。履歴が増えても送信量が膨らまないよう、未完了と直近 1 日の更新だけにする。
@@ -260,7 +217,6 @@ extension AppState {
         var copy = self
         let limit = now.addingTimeInterval(-24 * 60 * 60)
         copy.tasks = tasks.filter { $0.isActive || $0.updatedAt >= limit }
-        copy.notes = notes.filter { $0.updatedAt >= limit }
         return copy
     }
 }

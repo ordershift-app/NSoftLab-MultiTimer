@@ -55,12 +55,6 @@ enum ScreenshotMode {
         var openTask = task("記録", dueIn: -8 * 60, createdAgo: 8 * 60)
         openTask.openEnded = true
         openTask.note = "経過表まで"
-        // 4 時間前に始めた勤務（あと 4 時間で終わる）
-        state.shift = ShiftSession(start: now.addingTimeInterval(-4 * 3600), end: now.addingTimeInterval(4 * 3600))
-        state.notes = [
-            ShiftNote(text: "15時に38.2℃、医師に報告済み", createdAt: now.addingTimeInterval(-3 * 3600)),
-            ShiftNote(text: "夕食は半量。家族の面会は19時予定", createdAt: now.addingTimeInterval(-50 * 60)),
-        ]
 
         state.tasks = [
             openTask,
@@ -84,9 +78,6 @@ enum ScreenshotMode {
         var study = Schedule(title: "勉強会", start: at(0, 17, 30), rule: .monthlyWeekday(ordinal: 2, weekday: 6), createdAt: now)
         study.generatedUntil = now
         state.schedules = [supply, study]
-        if screen == "calendar" || screen == "scheduleAdd" {
-            state.isPro = true
-        }
         state.favorites = [
             Favorite(title: "点滴確認", duration: 30 * 60),
             Favorite(title: "訪室", duration: 5 * 60),

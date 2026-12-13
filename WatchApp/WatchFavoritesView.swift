@@ -8,7 +8,7 @@ struct WatchFavoritesView: View {
 
     var body: some View {
         List {
-            if store.limits.allowsWorkModes, let mode = store.state.settings.currentMode {
+            if let mode = store.state.settings.currentMode {
                 Text(mode.label)
                     .font(.caption2)
                     .foregroundStyle(.secondary)

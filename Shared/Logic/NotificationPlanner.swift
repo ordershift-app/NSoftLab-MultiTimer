@@ -11,8 +11,6 @@ struct PlannedNotification: Equatable, Sendable {
         case resumeSummary
         /// 朝の予定まとめ
         case morningSummary
-        /// 勤務が終わる前の「申し送り前の確認」
-        case shiftEnd
     }
 
     var id: String
@@ -49,10 +47,6 @@ enum NotificationPlanner {
         var plannedCountByDay: [Date: Int] = [:]
         var now: Date
         var calendar: Calendar
-        /// いまの勤務（やりかけの知らせは勤務の終わりで止める）
-        var shift: ShiftSession? = nil
-        /// 勤務が終わる前の知らせをこの端末から出すか
-        var sendsShiftReminder = false
     }
 
     static func plan(_ input: Input) -> [PlannedNotification] {
@@ -100,9 +94,6 @@ enum NotificationPlanner {
             }
         }
 
-        // 2-2. 勤務が終わる前の確認
-        result += shiftReminder(input)
-
         // 3. 朝の予定まとめ
         if input.sendsMorningSummary, settings.morningSummaryEnabled, !settings.morningSummaryWeekdays.isEmpty {
             result += morningSummaries(input)
@@ -115,16 +106,13 @@ enum NotificationPlanner {
     /// やりかけの知らせ。いちばん早く数えはじめたものから間隔ごとに 1 回ずつ。
     /// 何件あっても 1 回の知らせにまとめる（件数が増えても手首が何度も鳴らないように）。
     /// 「はじめは早めに」がオンなら 5 分後・さらに 10 分後、その後は設定の間隔。
-    /// 一時停止中・知らせない時間帯は鳴らさず、勤務中なら勤務の終わりで止める。
+    /// 一時停止中・知らせない時間帯は鳴らさない。
     private static func nudges(_ input: Input, pauseUntil: Date?) -> [PlannedNotification] {
-        // 持ち越したものは、次に勤務を始めるまで知らせない
-        let onShift = input.shift?.isActive(at: input.now) == true
-        let open = input.ownTasks.filter { $0.isActive && $0.isOpenEnded && (onShift || !$0.isCarriedOver) }
+        let open = input.ownTasks.filter { $0.isActive && $0.isOpenEnded }
         guard let base = open.map(\.dueDate).min() else { return [] }
         let settings = input.settings
         let interval = Double(max(1, settings.nudgeIntervalMinutes) * 60)
         let steps: [TimeInterval] = settings.nudgeEscalation ? [5.0 * 60, 10.0 * 60] : []
-        let stopAt: Date? = input.shift.flatMap { $0.isActive(at: input.now) ? $0.end : nil }
 
         // 基準の時刻から、いまより後の最初の回まで進める
         var slot = base
@@ -150,7 +138,6 @@ enum NotificationPlanner {
         while count < nudgeSlots && guardCount < nudgeSlots * 20 {
             guardCount += 1
             defer { advance() }
-            if let stopAt, slot > stopAt { break }
             // 一時停止中は鳴らさない（再開のまとめに任せる）
             if let pauseUntil, slot < pauseUntil { continue }
             if isQuiet(slot, settings: settings, calendar: input.calendar) { continue }
@@ -181,27 +168,6 @@ enum NotificationPlanner {
         let end = settings.nudgeQuietEndHour
         if start == end { return false }
         return start < end ? (hour >= start && hour < end) : (hour >= start || hour < end)
-    }
-
-    /// 勤務が終わる前の「申し送り前の確認」
-    private static func shiftReminder(_ input: Input) -> [PlannedNotification] {
-        guard input.sendsShiftReminder, let shift = input.shift, shift.isActive(at: input.now),
-              input.settings.shiftEndReminderMinutes > 0 else { return [] }
-        let fire = shift.end.addingTimeInterval(-Double(input.settings.shiftEndReminderMinutes) * 60)
-        guard fire > input.now else { return [] }
-        // その時点で残っていそうなもの：やりかけ＋時間を過ぎているはずのもの
-        let remaining = input.allActiveTasks.filter { $0.isOpenEnded || $0.dueDate <= shift.end }.count
-        let body = remaining > 0
-            ? "やりかけ・未完了が\(remaining)件あります。今日やったことと一緒に確認しましょう。"
-            : "やりかけはありません。今日やったことを確認できます。"
-        return [PlannedNotification(
-            id: "shift-end-\(Int(shift.end.timeIntervalSince1970))",
-            kind: .shiftEnd,
-            fireDate: fire,
-            title: "申し送り前の確認（勤務終了まであと\(input.settings.shiftEndReminderMinutes)分）",
-            body: body,
-            taskID: nil
-        )]
     }
 
     /// 朝のまとめ。件数は予約した時点で分かっている内容で数える。

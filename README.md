@@ -1,21 +1,21 @@
 # TaskSave（タスクセーブ）
 
 **あなたに代わって、覚えておく。**
-業務の中断・再開・申し送りを支える Apple Watch / iPhone アプリ。
+業務の中断・再開を忘れないための Apple Watch / iPhone アプリ。
 現役看護師の経験から生まれ、看護・介護・保育から一般の仕事・暮らしまで使えます。
 
-- 有料版：TaskSave Pro（月額200円・年額1,480円）
+- 料金：完全無料（有料版・よその会社の広告なし。iPhone の一部の画面に N Soft Lab の案内だけ）
 - App Store 掲載名（予定）：TaskSave - タスク管理・リマインダー
-- サブタイトル（予定）：業務の中断・再開・申し送りをサポート
+- サブタイトル（予定）：業務の中断・再開を忘れない
 - 製品サイト（予定）：https://tasksave.nsoftlab.jp
 
-Developed by NsoftLab
+Developed by N Soft Lab
 
-> 開発用の名前・識別子（リポジトリ名、Xcode のプロジェクト名 `MultiTimer`、Bundle ID `com.nsoftlab.multitimer`、App Group、課金の商品 ID、保存場所）は、既存のデータと設定を守るため変えていない。画面に出る名前は `Shared/Models/Brand.swift` にまとめている。
+> 開発用の名前・識別子（リポジトリ名、Xcode のプロジェクト名 `MultiTimer`、Bundle ID `com.nsoftlab.multitimer`、App Group、保存場所）は、既存のデータと設定を守るため変えていない。画面に出る名前は `Shared/Models/Brand.swift` にまとめている。
 
 ## できること
 
-- 複数のタイマーを同時に動かす（無料版 3 件 / 有料版 無制限）
+- 複数のタイマーを同時に動かす（上限なし）
 - 「点滴確認、30分後」と話すだけで登録。1 回で何件でも
 - 時間になったら知らせ、完了するまで自動で知らせ直す
 - 通知から［完了］［あとで通知］

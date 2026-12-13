@@ -45,16 +45,10 @@ final class TaskStoreTests: XCTestCase {
         return TaskStore(storage: storage, notifier: notifier, sync: sync, now: { [unowned self] in self.clock })
     }
 
-    /// お気に入りを 4 種類入れた無料版
+    /// お気に入りを 4 種類入れた状態
     private func favoritesState() -> AppState {
         var state = AppState()
         state.favorites = ["点滴確認", "服薬", "検温", "記録"].map { Favorite(title: $0, duration: 30 * 60) }
-        return state
-    }
-
-    private func proState() -> AppState {
-        var state = AppState()
-        state.isPro = true
         return state
     }
 
@@ -81,36 +75,11 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertEqual(sync.sent.last?.settings.themeColor, .pink)
     }
 
-    func testFreePlanAllowsThreeActiveTasks() throws {
+    func testNoLimitOnActiveTasks() throws {
         let store = makeStore()
-        for i in 1...3 {
-            try store.addTask(title: "タスク\(i)", dueDate: clock.addingTimeInterval(60))
-        }
-        XCTAssertThrowsError(try store.addTask(title: "4件目", dueDate: clock.addingTimeInterval(60))) {
-            XCTAssertEqual($0 as? TaskError, .activeTaskLimit(3))
-        }
-        XCTAssertEqual(store.activeTasks.count, 3)
-    }
-
-    func testCompletingFreesASlot() throws {
-        let store = makeStore()
-        let first = try store.addTask(title: "1", dueDate: clock.addingTimeInterval(60))
-        try store.addTask(title: "2", dueDate: clock.addingTimeInterval(60))
-        try store.addTask(title: "3", dueDate: clock.addingTimeInterval(60))
-        store.complete(first.id)
-        XCTAssertNoThrow(try store.addTask(title: "4", dueDate: clock.addingTimeInterval(60)))
-    }
-
-    func testBulkAddOverLimitAddsNothing() {
-        let store = makeStore()
-        let items = (1...4).map { (title: "\($0)", dueDate: clock.addingTimeInterval(60)) }
-        XCTAssertThrowsError(try store.addTasks(items))
-        XCTAssertTrue(store.activeTasks.isEmpty)
-    }
-
-    func testProPlanIsUnlimited() throws {
-        let store = makeStore(proState())
-        for i in 1...10 {
+        let items = (1...4).map { (title: "まとめて\($0)", dueDate: clock.addingTimeInterval(60)) }
+        try store.addTasks(items)
+        for i in 5...10 {
             try store.addTask(title: "\(i)", dueDate: clock.addingTimeInterval(60))
         }
         XCTAssertEqual(store.activeTasks.count, 10)
@@ -166,33 +135,24 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertEqual(notifier.lastTaskTitles, ["この端末"])
     }
 
-    // MARK: 有料版の機能
-
-    func testRepeatIsProOnly() {
-        let store = makeStore()
-        XCTAssertThrowsError(try store.addRepeating(title: "巡回", firstDue: clock.addingTimeInterval(60), interval: 3600, count: 2)) {
-            XCTAssertEqual($0 as? TaskError, .proOnly)
-        }
-    }
+    // MARK: 繰り返し・まとめて開始・勤務別モード
 
     func testRepeatCreatesTasksAtIntervals() throws {
-        let store = makeStore(proState())
+        let store = makeStore()
         let first = clock.addingTimeInterval(60)
         try store.addRepeating(title: "巡回", firstDue: first, interval: 7200, count: 4)
         XCTAssertEqual(store.activeTasks.map(\.dueDate), (0..<4).map { first.addingTimeInterval(Double($0) * 7200) })
     }
 
-    func testStartingSeveralFavoritesIsProOnly() {
+    func testStartingSeveralFavorites() throws {
         let store = makeStore(favoritesState())
         let two = Array(store.state.favorites.prefix(2))
-        XCTAssertThrowsError(try store.startFavorites(two)) {
-            XCTAssertEqual($0 as? TaskError, .proOnly)
-        }
-        XCTAssertNoThrow(try store.startFavorites([two[0]]))
+        try store.startFavorites(two)
+        XCTAssertEqual(store.activeTasks.count, 2)
     }
 
     func testWorkModeFiltersFavorites() throws {
-        var state = proState()
+        var state = AppState()
         state.favorites = [
             Favorite(title: "共通", duration: 60),
             Favorite(title: "日勤", duration: 60, mode: .day),
@@ -201,20 +161,14 @@ final class TaskStoreTests: XCTestCase {
         state.settings.currentMode = .night
         let store = makeStore(state)
         XCTAssertEqual(store.visibleFavorites.map(\.title), ["共通", "夜勤"])
-
-        store.setPro(false)
-        XCTAssertEqual(store.visibleFavorites.count, 3, "無料版ではモードで絞り込まない")
     }
 
     // MARK: お気に入り
 
-    func testFreePlanAllowsFiveFavorites() throws {
+    func testNoLimitOnFavorites() throws {
         let store = makeStore(favoritesState())
-        XCTAssertEqual(store.state.favorites.count, 4)
-        try store.addFavorite(title: "5件目", duration: 60)
-        XCTAssertThrowsError(try store.addFavorite(title: "6件目", duration: 60)) {
-            XCTAssertEqual($0 as? TaskError, .favoriteLimit(5))
-        }
+        for i in 5...8 { try store.addFavorite(title: "\(i)件目", duration: 60) }
+        XCTAssertEqual(store.state.favorites.count, 8)
     }
 
     func testOneTapStart() throws {
@@ -227,37 +181,13 @@ final class TaskStoreTests: XCTestCase {
 
     // MARK: 履歴
 
-    func testFreePlanKeepsSevenDaysOfHistory() throws {
+    func testHistoryIsKeptWithoutLimit() throws {
         let store = makeStore()
         let old = try store.addTask(title: "古い", dueDate: clock.addingTimeInterval(60))
         store.complete(old.id)
-        clock = clock.addingTimeInterval(8 * 24 * 3600)
+        clock = clock.addingTimeInterval(400 * 24 * 3600)
         store.refresh()
-        XCTAssertTrue(store.historyTasks.isEmpty, "見えるのは 7 日分")
-        XCTAssertEqual(store.state.tasks.count, 1, "消さずに残す")
-        clock = clock.addingTimeInterval(90 * 24 * 3600)
-        store.refresh()
-        XCTAssertTrue(store.state.tasks.isEmpty, "90 日を過ぎたら端末から消す")
-    }
-
-    func testCancellingProKeepsHistoryAndShowsItAgainOnResubscribe() throws {
-        let store = makeStore(proState())
-        let old = try store.addTask(title: "古い", dueDate: clock.addingTimeInterval(60))
-        store.complete(old.id)
-        clock = clock.addingTimeInterval(30 * 24 * 3600)
-        store.setPro(false)
-        XCTAssertTrue(store.historyTasks.isEmpty)
-        store.setPro(true)
-        XCTAssertEqual(store.historyTasks.count, 1, "有料版に戻せばまた見られる")
-    }
-
-    func testProPlanKeepsHistory() throws {
-        let store = makeStore(proState())
-        let old = try store.addTask(title: "古い", dueDate: clock.addingTimeInterval(60))
-        store.complete(old.id)
-        clock = clock.addingTimeInterval(30 * 24 * 3600)
-        store.refresh()
-        XCTAssertEqual(store.historyTasks.count, 1)
+        XCTAssertEqual(store.historyTasks.count, 1, "履歴は期限なしで残す")
     }
 
     // MARK: 保存と同期
@@ -300,7 +230,6 @@ final class TaskStoreTests: XCTestCase {
         let state = try JSONDecoder().decode(AppState.self, from: data)
         XCTAssertTrue(state.favorites.isEmpty, "最初は空。追加画面のよく使う項目から選ぶ")
         XCTAssertEqual(state.settings.snoozeMinutes, 5)
-        XCTAssertFalse(state.isPro)
     }
 }
 
@@ -310,7 +239,7 @@ final class FavoriteSuggestionTests: XCTestCase {
         XCTAssertEqual(Favorite.suggestions.count, 10)
         XCTAssertEqual(Set(Favorite.suggestions).count, 10, "重複なし")
         XCTAssertFalse(Favorite.suggestions.contains("確認"), "何の確認か分からない名前は入れない")
-        XCTAssertTrue(Favorite.defaults.isEmpty, "最初から無料版の上限を埋めない")
+        XCTAssertTrue(Favorite.defaults.isEmpty, "最初は空。人によって使う項目が違う")
     }
 
     func testEachOccupationHasTenDistinctSuggestions() {

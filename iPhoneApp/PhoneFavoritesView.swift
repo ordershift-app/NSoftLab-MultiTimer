@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// お気に入り：タップですぐ開始。有料版は複数選んでまとめて開始できる。
+/// お気に入り：タップですぐ開始。複数選んでまとめて開始もできる。
 struct PhoneFavoritesView: View {
     @EnvironmentObject private var store: TaskStore
     @State private var editing: Favorite?
@@ -12,7 +12,7 @@ struct PhoneFavoritesView: View {
     var body: some View {
         NavigationStack {
             List {
-                if store.limits.allowsWorkModes, let mode = store.state.settings.currentMode {
+                if let mode = store.state.settings.currentMode {
                     Section {
                         Label("勤務モード：\(mode.label)", systemImage: "person.badge.clock")
                     }
@@ -37,22 +37,16 @@ struct PhoneFavoritesView: View {
                         store.deleteFavorites(ids)
                     }
                 } footer: {
-                    if let max = store.limits.maxFavorites {
-                        Text("無料版は\(max)種類まで（いま\(store.state.favorites.count)種類）")
-                    } else {
-                        Text(selecting ? "開始するものを選んでください" : "タップですぐ開始")
-                    }
+                    Text(selecting ? "開始するものを選んでください" : "タップですぐ開始")
                 }
             }
             .themedListBackground()
             .navigationTitle("お気に入り")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if store.limits.allowsBulkAndRepeat {
-                        Button(selecting ? "やめる" : "まとめて開始") {
-                            selecting.toggle()
-                            selection = []
-                        }
+                    Button(selecting ? "やめる" : "まとめて開始") {
+                        selecting.toggle()
+                        selection = []
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -103,7 +97,7 @@ struct PhoneFavoritesView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(favorite.title)
                     .font(.headline)
-                if let mode = favorite.mode, store.limits.allowsWorkModes {
+                if let mode = favorite.mode {
                     Text(mode.label)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -217,11 +211,6 @@ struct FavoriteEditView: View {
                     Picker("表示する勤務モード", selection: $mode) {
                         Text("すべて").tag(WorkMode?.none)
                         ForEach(WorkMode.allCases) { Text($0.label).tag(Optional($0)) }
-                    }
-                    .disabled(!store.limits.allowsWorkModes)
-                } footer: {
-                    if !store.limits.allowsWorkModes {
-                        Text("勤務別モードは有料版の機能です。")
                     }
                 }
                 if let errorMessage {

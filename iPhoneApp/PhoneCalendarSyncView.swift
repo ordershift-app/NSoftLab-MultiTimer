@@ -2,7 +2,7 @@ import EventKit
 import SwiftUI
 
 /// カレンダー連携の設定。初期値は「連携しない」。
-/// 無料版は手動で取り込み・書き出し、有料版は自動でも同期できる（PlanLimits で切り替え）。
+/// 手動の取り込み・書き出しと、自動の同期ができる。
 struct PhoneCalendarSyncView: View {
     @EnvironmentObject private var store: TaskStore
     @ObservedObject private var service = CalendarService.shared
@@ -119,13 +119,10 @@ struct PhoneCalendarSyncView: View {
                     .foregroundStyle(.secondary)
             }
             Toggle("自動で同期", isOn: settingBinding(\.calendarAutoSync))
-                .disabled(!store.limits.allowsCalendarAutoSync)
         } header: {
             Text("同期")
         } footer: {
-            Text(store.limits.allowsCalendarAutoSync
-                 ? "アプリを開いたとき・カレンダーやタスクが変わったときに同期します。すぐには反映されないことがあります。"
-                 : "手動の同期は無料で使えます。自動の同期は有料版の機能です。")
+            Text("自動で同期をオンにすると、アプリを開いたとき・カレンダーやタスクが変わったときに同期します。すぐには反映されないことがあります。")
         }
     }
 }

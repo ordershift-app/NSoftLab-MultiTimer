@@ -15,9 +15,6 @@ struct MultiTimerApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         store.refresh()
-                        if !ScreenshotMode.isActive && !AppEnvironment.isRunningTests {
-                            Task { await PurchaseService.shared.refreshEntitlement() }
-                        }
                         CalendarService.shared.autoSyncIfEnabled()
                     }
                     syncLiveActivity()
@@ -31,7 +28,6 @@ struct MultiTimerApp: App {
                 .task {
                     if !ScreenshotMode.isActive && !AppEnvironment.isRunningTests {
                         CalendarService.shared.startAutoSync(store: store)
-                        PurchaseService.shared.start(store: store)
                     }
                     syncLiveActivity()
                 }
@@ -68,17 +64,17 @@ struct PhoneRootView: View {
                     .tabItem { Label("設定", systemImage: "gearshape") }
                     .tag(4)
             }
-            // 広告は無料版のタスク・履歴・設定の画面下だけ（AdPolicy）
-            if AdPolicy.showsBanner(on: PhoneTab(rawValue: tab) ?? .tasks, limits: store.limits) {
-                AdBanner()
+            // 自社の案内はタスク・履歴・設定の画面下だけ（BannerPolicy）
+            if BannerPolicy.showsBanner(on: PhoneTab(rawValue: tab) ?? .tasks) {
+                HouseBanner()
             }
         }
         .onChange(of: store.route) { _, route in
             // 通知・ショートカットから開いたとき
             switch route {
-            case .voice, .active, .today, .review:
+            case .voice, .active, .today:
                 tab = 0
-                if route != .voice && route != .review { store.route = nil }
+                if route != .voice { store.route = nil }
             case .templates:
                 tab = 2
                 store.route = nil
@@ -96,7 +92,7 @@ extension PhoneRootView {
         case "calendar", "scheduleAdd": return 1
         case "favorites", "favoriteAdd": return 2
         case "history": return 3
-        case "settings", "pro": return 4
+        case "settings": return 4
         default: return 0
         }
     }

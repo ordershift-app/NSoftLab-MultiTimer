@@ -254,9 +254,7 @@ struct PhoneScheduleListView: View {
         NavigationStack {
             List {
                 if store.activeSchedules.isEmpty {
-                    Text(store.limits.allowsBulkAndRepeat
-                         ? "繰り返しの予定はありません。「予定」画面の＋から、繰り返しを選んで追加できます。"
-                         : "繰り返しの予定は有料版の機能です。")
+                    Text("繰り返しの予定はありません。「予定」画面の＋から、繰り返しを選んで追加できます。")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(store.activeSchedules) { schedule in

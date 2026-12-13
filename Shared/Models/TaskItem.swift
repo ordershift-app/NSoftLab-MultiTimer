@@ -54,10 +54,6 @@ struct TaskItem: Identifiable, Codable, Hashable, Sendable {
     var openEnded: Bool?
     /// どこまでやったか（「ルートまで確認済み」など）。中断したところから再開するためのひとこと
     var note: String?
-    /// 申し送った（次の人に引き継いだので、自分の一覧からは外す）
-    var handedOver: Bool?
-    /// 次の勤務へ持ち越した（勤務外は知らせず、次に勤務を始めたら元に戻る）
-    var carriedOver: Bool?
 
     init(
         id: UUID = UUID(),
@@ -79,8 +75,6 @@ struct TaskItem: Identifiable, Codable, Hashable, Sendable {
     }
 
     var isActive: Bool { status == .active }
-    var isHandedOver: Bool { handedOver == true }
-    var isCarriedOver: Bool { carriedOver == true }
 
     /// 時間を決めない「やりかけ」か
     var isOpenEnded: Bool { openEnded == true }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// タスクの登録：時間指定 / 時刻指定 / 音声・まとめて登録、繰り返し（有料版）
+/// タスクの登録：時間指定 / 時刻指定 / 音声・まとめて登録、繰り返し
 struct PhoneAddTaskView: View {
     enum Mode: String, CaseIterable, Identifiable {
         case duration = "時間"
@@ -22,8 +22,6 @@ struct PhoneAddTaskView: View {
     @State private var repeatIntervalMinutes = 120
     @State private var repeatCount = 4
     @State private var errorMessage: String?
-    /// 無料版の上限で止まったか（有料版の案内を出す）
-    @State private var hitPlanLimit = false
 
     private var parsed: [ParsedTask] { VoiceParser.parse(voiceText) }
 
@@ -97,13 +95,6 @@ struct PhoneAddTaskView: View {
                     Section {
                         Text(errorMessage)
                             .foregroundStyle(Theme.overdue)
-                        if hitPlanLimit && !store.state.isPro {
-                            ProUpsellButton()
-                        }
-                    } footer: {
-                        if hitPlanLimit && store.state.isPro {
-                            Text("有料版になりました。そのままもう一度「登録」を押してください。")
-                        }
                     }
                 }
             }
@@ -133,7 +124,6 @@ struct PhoneAddTaskView: View {
     private var repeatSection: some View {
         Section {
             Toggle("繰り返す", isOn: $repeatOn)
-                .disabled(!store.limits.allowsBulkAndRepeat)
             if repeatOn {
                 Stepper("間隔：\(DurationFormatter.text(Double(repeatIntervalMinutes) * 60))ごと",
                         value: $repeatIntervalMinutes, in: 5...720, step: 5)
@@ -141,10 +131,6 @@ struct PhoneAddTaskView: View {
             }
         } header: {
             Text("繰り返し登録")
-        } footer: {
-            if !store.limits.allowsBulkAndRepeat {
-                Text("繰り返し登録は有料版の機能です。")
-            }
         }
     }
 
@@ -164,12 +150,11 @@ struct PhoneAddTaskView: View {
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
-            hitPlanLimit = (error as? TaskError)?.isPlanLimit == true
         }
     }
 
     private func add(firstDue: Date) throws {
-        if repeatOn && store.limits.allowsBulkAndRepeat {
+        if repeatOn {
             try store.addRepeating(
                 title: title,
                 firstDue: firstDue,

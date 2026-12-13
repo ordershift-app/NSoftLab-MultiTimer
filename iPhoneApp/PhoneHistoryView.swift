@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// 履歴：完了・取り消しを日付ごとに。無料版は直近 7 日間。
+/// 履歴：完了・取り消しを日付ごとに。
 struct PhoneHistoryView: View {
     @EnvironmentObject private var store: TaskStore
 
     private struct DayGroup: Identifiable {
         let day: Date
         let tasks: [TaskItem]
-        var notes: [ShiftNote] = []
         var id: Date { day }
     }
 
@@ -16,11 +15,8 @@ struct PhoneHistoryView: View {
         let grouped = Dictionary(grouping: store.historyTasks) {
             calendar.startOfDay(for: $0.completedAt ?? $0.updatedAt)
         }
-        let notes = Dictionary(grouping: store.historyNotes) {
-            calendar.startOfDay(for: $0.createdAt)
-        }
-        return Set(grouped.keys).union(notes.keys).sorted(by: >).map {
-            DayGroup(day: $0, tasks: grouped[$0] ?? [], notes: (notes[$0] ?? []).sorted { $0.createdAt < $1.createdAt })
+        return grouped.keys.sorted(by: >).map {
+            DayGroup(day: $0, tasks: grouped[$0] ?? [])
         }
     }
 
@@ -37,26 +33,9 @@ struct PhoneHistoryView: View {
                     List {
                         ForEach(groups) { group in
                             Section(group.day.formatted(.dateTime.month().day().weekday())) {
-                                ForEach(group.notes) { note in
-                                    Label {
-                                        Text(note.text)
-                                    } icon: {
-                                        Text(DurationFormatter.clock(note.createdAt))
-                                            .font(.caption.monospacedDigit())
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    .labelStyle(NoteLabelStyle())
-                                }
                                 ForEach(group.tasks) { task in
                                     HistoryRow(task: task)
                                 }
-                            }
-                        }
-                        if let days = store.limits.historyRetentionDays {
-                            Section {
-                                EmptyView()
-                            } footer: {
-                                Text("無料版は直近\(days)日間の履歴を表示します。それより前の記録も\(PlanLimits.freeStorageRetentionDays)日間は端末に残り、有料版にするとまた見られます。")
                             }
                         }
                     }
@@ -82,15 +61,10 @@ private struct HistoryRow: View {
 
     var body: some View {
         HStack {
-            Image(systemName: task.status == .completed ? "checkmark.circle.fill" : task.isHandedOver ? "arrowshape.turn.up.right.circle" : "xmark.circle")
+            Image(systemName: task.status == .completed ? "checkmark.circle.fill" : "xmark.circle")
                 .foregroundStyle(task.status == .completed ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title)
-                if task.isHandedOver {
-                    Text("申し送り")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
                 if task.snoozeCount > 0 {
                     Text("あとで通知 \(task.snoozeCount)回")
                         .font(.caption)
@@ -103,19 +77,6 @@ private struct HistoryRow: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-        }
-    }
-}
-
-/// 時刻を左、メモを右に並べる
-private struct NoteLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            configuration.icon
-            Image(systemName: "square.and.pencil")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            configuration.title
         }
     }
 }

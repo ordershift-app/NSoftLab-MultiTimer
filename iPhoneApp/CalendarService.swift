@@ -55,7 +55,7 @@ final class CalendarService: ObservableObject {
         eventStore.defaultCalendarForNewEvents?.title ?? "既定のカレンダー"
     }
 
-    // MARK: - 自動同期（有料版）
+    // MARK: - 自動同期
 
     /// アプリが前に来たとき・カレンダーが変わったとき・タスクが変わったときに、自動で同期する
     func startAutoSync(store: TaskStore) {
@@ -74,7 +74,7 @@ final class CalendarService: ObservableObject {
     }
 
     func autoSyncIfEnabled() {
-        guard let store, store.limits.allowsCalendarAutoSync, store.state.settings.calendarAutoSync else { return }
+        guard let store, store.state.settings.calendarAutoSync else { return }
         let settings = store.state.settings
         _ = sync(
             store: store,
@@ -212,9 +212,6 @@ final class CalendarService: ObservableObject {
         if !plan.pull.isEmpty { parts.append("カレンダーから反映 \(plan.pull.count)件") }
         if imported.imported > 0 { parts.append("取り込み \(imported.imported)件") }
         var message = parts.isEmpty ? "変更はありませんでした" : parts.joined(separator: "・")
-        if imported.skipped > 0 {
-            message += "。無料版の同時登録の上限のため、\(imported.skipped)件は取り込んでいません"
-        }
         if failures > 0 {
             message += "。\(failures)件は書き込めませんでした（タスクはそのまま残っています。次回もう一度試します）"
         }

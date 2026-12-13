@@ -1,6 +1,6 @@
 import Foundation
 
-/// 勤務別モード（有料版）。お気に入りをモードごとに出し分ける。
+/// 勤務別モード。お気に入りをモードごとに出し分ける。
 enum WorkMode: String, Codable, CaseIterable, Identifiable, Sendable {
     case day
     case evening
@@ -36,7 +36,7 @@ struct Favorite: Identifiable, Codable, Hashable, Sendable {
     }
 
     /// 初回起動時のお気に入り。最初は空にし、追加画面の「よく使う項目」から選んでもらう
-    /// （人によって使う項目が違い、無料版の上限 5 種類も最初から埋めないため）
+    /// （人によって使う項目が違うため）
     static let defaults: [Favorite] = []
 
     /// 追加画面に並べる「よく使う項目」（看護）。名前だけを用意し、時間は利用者が自分の業務に合わせて決める

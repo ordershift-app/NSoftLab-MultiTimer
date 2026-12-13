@@ -14,8 +14,6 @@ enum AppRoute: Equatable, Sendable {
     case today
     /// テンプレートの一覧
     case templates
-    /// 申し送り前の一覧（今日やったこと・やりかけ）
-    case review
 }
 
 extension AppRoute {
@@ -27,7 +25,6 @@ extension AppRoute {
         case "active", "overdue": self = .active
         case "today": self = .today
         case "templates": self = .templates
-        case "review": self = .review
         default: return nil
         }
     }
@@ -38,7 +35,6 @@ extension AppRoute {
         case .active: return URL(string: "multitimer://active")!
         case .today: return URL(string: "multitimer://today")!
         case .templates: return URL(string: "multitimer://templates")!
-        case .review: return URL(string: "multitimer://review")!
         }
     }
 }
@@ -88,7 +84,6 @@ final class TaskStore: ObservableObject {
 
         var initial = storage.load() ?? AppState()
         initial.pruneRemoved(now: now())
-        initial.prune(now: now(), retentionDays: PlanLimits(isPro: initial.isPro).storageRetentionDays)
         self.state = initial
 
         sync?.onReceive = { [weak self] remote in
@@ -97,8 +92,6 @@ final class TaskStore: ObservableObject {
     }
 
     // MARK: - 読み取り
-
-    var limits: PlanLimits { PlanLimits(isPro: state.isPro) }
 
     /// 未完了（時間待ち＋時間切れ）を予定時刻順に
     var activeTasks: [TaskItem] {
@@ -120,16 +113,9 @@ final class TaskStore: ObservableObject {
     }
 
     /// 完了・取り消し済み（新しい順）
-    /// 履歴に出す範囲の始まり（無料版は直近 7 日。それより前も消さずに残している）
-    private var historyStart: Date {
-        guard let days = limits.historyRetentionDays else { return .distantPast }
-        return now().addingTimeInterval(-Double(days) * 24 * 60 * 60)
-    }
-
     var historyTasks: [TaskItem] {
-        let start = historyStart
-        return state.tasks.filter {
-            !$0.isActive && $0.status != .removed && ($0.completedAt ?? $0.updatedAt) >= start
+        state.tasks.filter {
+            !$0.isActive && $0.status != .removed
         }.sorted {
             ($0.completedAt ?? $0.updatedAt) > ($1.completedAt ?? $1.updatedAt)
         }
@@ -137,7 +123,7 @@ final class TaskStore: ObservableObject {
 
     /// 勤務別モードを考慮したお気に入り
     var visibleFavorites: [Favorite] {
-        guard limits.allowsWorkModes, let mode = state.settings.currentMode else { return state.favorites }
+        guard let mode = state.settings.currentMode else { return state.favorites }
         return state.favorites.filter { $0.mode == nil || $0.mode == mode }
     }
 
@@ -153,7 +139,7 @@ final class TaskStore: ObservableObject {
         return added[0]
     }
 
-    /// まとめて登録する。無料版の上限を超える場合は 1 件も登録しない。
+    /// まとめて登録する。
     @discardableResult
     func addTasks(_ items: [(title: String, dueDate: Date)]) throws -> [TaskItem] {
         try addTasks(items.map { (title: $0.title, dueDate: Optional($0.dueDate)) }, templateID: nil)
@@ -170,15 +156,6 @@ final class TaskStore: ObservableObject {
         guard !items.isEmpty else { throw TaskError.nothingRecognized }
         let current = now()
         guard items.allSatisfy({ ($0.dueDate ?? .distantFuture) > current }) else { throw TaskError.pastDate }
-        if let max = limits.maxActiveTasks {
-            let active = state.tasks.filter(\.isActive).count
-            guard active + items.count <= max else {
-                if templateID != nil {
-                    throw TaskError.templateOverLimit(needed: items.count, available: Swift.max(0, max - active), max: max)
-                }
-                throw TaskError.activeTaskLimit(max)
-            }
-        }
         let newTasks = items.map { item -> TaskItem in
             var task = TaskItem(title: Self.normalizedTitle(item.title), dueDate: item.dueDate ?? current, createdAt: current)
             task.templateID = templateID
@@ -201,10 +178,9 @@ final class TaskStore: ObservableObject {
         }, templateID: nil)
     }
 
-    /// 繰り返し登録（有料版）。例：2時間ごとに 4 回
+    /// 繰り返し登録。例：2時間ごとに 4 回
     @discardableResult
     func addRepeating(title: String, firstDue: Date, interval: TimeInterval, count: Int) throws -> [TaskItem] {
-        guard limits.allowsBulkAndRepeat else { throw TaskError.proOnly }
         guard interval > 0, count > 0 else { throw TaskError.invalidDuration }
         let items = (0..<count).map {
             (title: title, dueDate: firstDue.addingTimeInterval(Double($0) * interval))
@@ -219,10 +195,9 @@ final class TaskStore: ObservableObject {
         return try addTask(title: favorite.title, dueDate: now().addingTimeInterval(favorite.duration))
     }
 
-    /// お気に入りの一括開始（有料版）
+    /// お気に入りの一括開始
     @discardableResult
     func startFavorites(_ favorites: [Favorite]) throws -> [TaskItem] {
-        if favorites.count > 1 && !limits.allowsBulkAndRepeat { throw TaskError.proOnly }
         let current = now()
         return try addTasks(favorites.map {
             (title: $0.title, dueDate: current.addingTimeInterval($0.duration))
@@ -251,16 +226,6 @@ final class TaskStore: ObservableObject {
     }
 
     /// 取り消し（削除）。カレンダーの予定は消さない
-    /// 申し送った：次の人に引き継いだので、自分の一覧と知らせから外す（取り消しとは分けて残す）
-    func handOver(_ id: UUID) {
-        updateActiveTask(id, undoMessage: "申し送りにしました") { task, current in
-            task.status = .cancelled
-            task.handedOver = true
-            task.carriedOver = nil
-            task.completedAt = current
-        }
-    }
-
     func cancel(_ id: UUID) {
         updateActiveTask(id, undoMessage: "取り消しました") { task, current in
             task.status = .cancelled
@@ -402,97 +367,10 @@ final class TaskStore: ObservableObject {
         commit()
     }
 
-    // MARK: - 勤務
-
-    /// いまの勤務（勤務中でなければ nil）
-    func activeShift(at date: Date? = nil) -> ShiftSession? {
-        guard let shift = state.shift, shift.isActive(at: date ?? now()) else { return nil }
-        return shift
-    }
-
-    /// 勤務を終えるときの、残っていることの扱い
-    enum ShiftEndChoice: Sendable {
-        /// すべて申し送った（一覧から外す）
-        case handOverAll
-        /// 次の勤務へ持ち越す（残し、勤務外は知らせない）
-        case carryOver
-    }
-
-    /// 勤務を始める。終わる予定の時刻の少し前に「申し送り前の確認」を知らせる。
-    /// 前の勤務から持ち越したものは、ふつうのやりかけ・未完了に戻す。
-    func startShift(end: Date) {
-        let current = now()
-        guard end > current else { return }
-        for i in state.tasks.indices where state.tasks[i].isActive && state.tasks[i].isCarriedOver {
-            state.tasks[i].carriedOver = nil
-            state.tasks[i].updatedAt = current
-        }
-        state.shift = ShiftSession(start: current, end: end)
-        state.shiftUpdatedAt = current
-        commit()
-    }
-
-    /// 勤務を終える（申し送り前の一覧は、この勤務の分を見られる）。
-    /// 残っていることは消さず、申し送ったか持ち越すかを選んでもらう。
-    func endShift(remaining choice: ShiftEndChoice = .carryOver) {
-        guard var shift = state.shift, shift.endedAt == nil else { return }
-        let current = now()
-        let remainingIDs = Set(shiftReview(at: current).remaining.map(\.id))
-        for i in state.tasks.indices where remainingIDs.contains(state.tasks[i].id) {
-            switch choice {
-            case .handOverAll:
-                state.tasks[i].status = .cancelled
-                state.tasks[i].handedOver = true
-                state.tasks[i].completedAt = current
-            case .carryOver:
-                state.tasks[i].carriedOver = true
-            }
-            state.tasks[i].updatedAt = current
-        }
-        shift.endedAt = current
-        state.shift = shift
-        state.shiftUpdatedAt = current
-        commit()
-    }
-
-    // MARK: - 勤務中のメモ
-
-    /// 気になったこと・特徴的だったことを時刻つきで残す
-    @discardableResult
-    func addNote(_ text: String) -> ShiftNote? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let note = ShiftNote(text: trimmed, createdAt: now())
-        state.notes.append(note)
-        commit()
-        return note
-    }
-
-    /// メモを書き直す（空にすると消す）
-    func updateNote(_ id: UUID, text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let index = state.notes.firstIndex(where: { $0.id == id && !$0.deleted }) else { return }
-        if trimmed.isEmpty { return deleteNote(id) }
-        guard state.notes[index].text != trimmed else { return }
-        state.notes[index].text = trimmed
-        state.notes[index].updatedAt = now()
-        commit()
-    }
-
-    func deleteNote(_ id: UUID) {
-        guard let index = state.notes.firstIndex(where: { $0.id == id && !$0.deleted }) else { return }
-        state.notes[index].deleted = true
-        state.notes[index].updatedAt = now()
-        commit()
-    }
-
     // MARK: - テンプレート（一括登録）
 
     func addTemplate(name: String, items: [TemplateItem]) throws {
         guard !items.isEmpty else { throw TaskError.emptyTemplate }
-        if let max = limits.maxTemplates, state.templates.count >= max {
-            throw TaskError.templateLimit(max)
-        }
         state.templates.append(TaskTemplate(name: Self.normalizedTitle(name), items: items))
         touchTemplates()
     }
@@ -525,11 +403,9 @@ final class TaskStore: ObservableObject {
     static let templateDuplicateWindow: TimeInterval = 5 * 60
 
     /// テンプレートのタスクをまとめて登録する。
-    /// 無料版で上限を超える場合は 1 件も登録せず、何件足りないかを伝える（黙って一部だけ登録しない）。
     /// 少し前に同じテンプレートを登録していれば、allowDuplicate が false のあいだは登録しない。
     @discardableResult
     func startTemplate(_ template: TaskTemplate, allowDuplicate: Bool = false) throws -> [TaskItem] {
-        guard limits.allowsTemplates else { throw TaskError.proOnly }
         guard !template.items.isEmpty else { throw TaskError.emptyTemplate }
         let current = now()
         if !allowDuplicate {
@@ -551,7 +427,7 @@ final class TaskStore: ObservableObject {
         return try addTasks(items, templateID: template.id)
     }
 
-    // MARK: - 繰り返し予定（有料版）
+    // MARK: - 繰り返し予定
 
     /// 続いている繰り返し予定
     var activeSchedules: [Schedule] {
@@ -561,7 +437,6 @@ final class TaskStore: ObservableObject {
     /// 繰り返し予定を作る。次の 1 回分のタスクはすぐに作られる。
     @discardableResult
     func addSchedule(title: String, start: Date, rule: RepeatRule, endDate: Date? = nil) throws -> Schedule {
-        guard limits.allowsBulkAndRepeat else { throw TaskError.proOnly }
         switch rule {
         case .weekly(let weekdays):
             guard !weekdays.isEmpty, weekdays.allSatisfy({ (1...7).contains($0) }) else { throw TaskError.invalidRepeat }
@@ -638,10 +513,6 @@ final class TaskStore: ObservableObject {
 
     func addFavorite(title: String, duration: TimeInterval, mode: WorkMode? = nil) throws {
         guard duration > 0 else { throw TaskError.invalidDuration }
-        if let max = limits.maxFavorites, state.favorites.count >= max {
-            throw TaskError.favoriteLimit(max)
-        }
-        let mode = limits.allowsWorkModes ? mode : nil
         state.favorites.append(Favorite(title: Self.normalizedTitle(title), duration: duration, mode: mode))
         touchFavorites()
     }
@@ -651,7 +522,6 @@ final class TaskStore: ObservableObject {
         guard let index = state.favorites.firstIndex(where: { $0.id == favorite.id }) else { return }
         var updated = favorite
         updated.title = Self.normalizedTitle(favorite.title)
-        if !limits.allowsWorkModes { updated.mode = state.favorites[index].mode }
         state.favorites[index] = updated
         touchFavorites()
     }
@@ -671,12 +541,10 @@ final class TaskStore: ObservableObject {
         commit()
     }
 
-    // MARK: - 設定・プラン
+    // MARK: - 設定
 
     func updateSettings(_ settings: AppSettings) {
         var settings = settings
-        if !limits.allowsWorkModes { settings.currentMode = nil }
-        if !limits.allowsCalendarAutoSync { settings.calendarAutoSync = false }
         let old = state.settings
         if old.renotifyIntervalMinutes != settings.renotifyIntervalMinutes
             || old.renotifyCount != settings.renotifyCount
@@ -685,26 +553,6 @@ final class TaskStore: ObservableObject {
         }
         state.settings = settings
         state.settingsUpdatedAt = now()
-        commit()
-    }
-
-    /// 有料版の状態。アプリ内課金は未実装のため、現時点では開発用の切り替えからのみ呼ぶ。
-    /// 履歴に出す勤務中のメモ
-    var historyNotes: [ShiftNote] {
-        let start = historyStart
-        return state.notes.filter { !$0.deleted && $0.createdAt >= start }
-    }
-
-    /// 有料版の契約の状態を反映する。やめても、登録済みのタスク・通知・テンプレート・履歴は消さない
-    /// （上限を超えている分は新しい登録だけを止める）。
-    func setPro(_ isPro: Bool) {
-        guard state.isPro != isPro else { return }
-        state.isPro = isPro
-        state.isProUpdatedAt = now()
-        if !isPro {
-            state.settings.currentMode = nil
-            state.settings.calendarAutoSync = false
-        }
         commit()
     }
 
@@ -741,17 +589,12 @@ final class TaskStore: ObservableObject {
     }
 
     /// カレンダーの予定をタスクとして取り込む。
-    /// 無料版の上限を超える分は取り込まず、その件数を返す（黙って捨てない）。
     @discardableResult
     func importCalendarEvents(_ events: [CalendarEventSnapshot]) -> (imported: Int, skipped: Int) {
         let current = now()
         let future = events.filter { $0.start > current }.sorted { $0.start < $1.start }
         guard !future.isEmpty else { return (0, 0) }
-        var available = future.count
-        if let max = limits.maxActiveTasks {
-            available = Swift.max(0, max - state.tasks.filter(\.isActive).count)
-        }
-        let taking = future.prefix(available)
+        let taking = future
         for event in taking {
             var task = TaskItem(title: Self.normalizedTitle(event.title), dueDate: event.start, createdAt: current)
             task.calendarEventID = event.key
@@ -769,7 +612,6 @@ final class TaskStore: ObservableObject {
     func receive(_ remote: AppState) {
         var merged = state
         merged.merge(remote)
-        merged.prune(now: now(), retentionDays: PlanLimits(isPro: merged.isPro).storageRetentionDays)
         merged.pruneRemoved(now: now())
         guard merged != state else { return }
         state = merged
@@ -785,7 +627,6 @@ final class TaskStore: ObservableObject {
     private func commit(sendSync: Bool = true) {
         let current = now()
         materializeSchedules(now: current)
-        state.prune(now: current, retentionDays: limits.storageRetentionDays)
         state.pruneRemoved(now: current)
         if let until = state.pauseUntil, until <= current.addingTimeInterval(-24 * 60 * 60) {
             // 一時停止が終わって 1 日たったら記録を片づける
@@ -821,9 +662,7 @@ final class TaskStore: ObservableObject {
             sendsMorningSummary: DeviceKind.current == .phone,
             plannedCountByDay: plannedOccurrenceCounts(from: current, days: NotificationPlanner.morningSummaryDays),
             now: current,
-            calendar: calendar,
-            shift: state.shift,
-            sendsShiftReminder: state.shift?.origin == .current
+            calendar: calendar
         ))
     }
 

@@ -80,10 +80,8 @@ final class ScheduleStoreTests: XCTestCase {
     private var clock = Date(timeIntervalSince1970: 1_800_000_000)
     private var storage: MemoryStorage!
 
-    private func makeStore(pro: Bool = true) -> TaskStore {
-        var state = AppState()
-        state.isPro = pro
-        storage = MemoryStorage(state)
+    private func makeStore() -> TaskStore {
+        storage = MemoryStorage(AppState())
         return TaskStore(storage: storage, now: { [unowned self] in self.clock })
     }
 
@@ -91,15 +89,8 @@ final class ScheduleStoreTests: XCTestCase {
         store.state.tasks.filter { $0.scheduleID != nil }.sorted { $0.dueDate < $1.dueDate }
     }
 
-    func testRepeatingIsProOnly() {
-        let store = makeStore(pro: false)
-        XCTAssertThrowsError(try store.addSchedule(title: "物品請求", start: clock.addingTimeInterval(3600), rule: .daily)) {
-            XCTAssertEqual($0 as? TaskError, .proOnly)
-        }
-    }
-
-    func testOneOffFutureTaskIsAllowedOnFreePlan() throws {
-        let store = makeStore(pro: false)
+    func testOneOffFutureTask() throws {
+        let store = makeStore()
         let nextWeek = clock.addingTimeInterval(7 * 24 * 3600)
         try store.addTask(title: "委員会", dueDate: nextWeek)
         XCTAssertEqual(store.activeTasks.first?.dueDate, nextWeek)

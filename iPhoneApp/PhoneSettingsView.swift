@@ -2,8 +2,6 @@ import SwiftUI
 
 struct PhoneSettingsView: View {
     @EnvironmentObject private var store: TaskStore
-    /// 画面写真用：有料版の案内を開いた状態で始める
-    @State private var showPro = ScreenshotMode.screen == "pro"
 
     private func settingBinding<Value>(_ keyPath: WritableKeyPath<AppSettings, Value>) -> Binding<Value> {
         Binding(
@@ -19,22 +17,6 @@ struct PhoneSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("プラン") {
-                    LabeledContent("いまのプラン", value: store.state.isPro ? Brand.proName : "無料版")
-                    NavigationLink(store.state.isPro ? "契約の確認" : "\(Brand.proName) にする（広告なし）") {
-                        PhoneProView()
-                    }
-                    #if DEBUG
-                    Toggle("有料版として動かす（開発用）", isOn: Binding(
-                        get: { store.state.isPro },
-                        set: {
-                            PurchaseService.debugForcePro = $0
-                            store.setPro($0)
-                        }
-                    ))
-                    #endif
-                }
-
                 Section {
                     // テーマカラー：色の丸を並べてタップで選ぶ
                     HStack(spacing: 0) {
@@ -62,13 +44,10 @@ struct PhoneSettingsView: View {
                         Text("指定なし").tag(WorkMode?.none)
                         ForEach(WorkMode.allCases) { Text($0.label).tag(Optional($0)) }
                     }
-                    .disabled(!store.limits.allowsWorkModes)
                 } header: {
                     Text("勤務別モード")
                 } footer: {
-                    Text(store.limits.allowsWorkModes
-                         ? "選んだ勤務に合うお気に入りだけを表示します。"
-                         : "勤務別モードは有料版の機能です。")
+                    Text("選んだ勤務に合うお気に入りだけを表示します。")
                 }
 
                 Section {
@@ -83,10 +62,6 @@ struct PhoneSettingsView: View {
                         Picker("終わり", selection: settingBinding(\.nudgeQuietEndHour)) {
                             ForEach(0..<24, id: \.self) { Text("\($0)時").tag($0) }
                         }
-                    }
-                    Picker("勤務の終わりの確認", selection: settingBinding(\.shiftEndReminderMinutes)) {
-                        Text("知らせない").tag(0)
-                        ForEach([15, 30, 45, 60], id: \.self) { Text("\($0)分前").tag($0) }
                     }
                     Toggle("ロック画面にやりかけを表示", isOn: settingBinding(\.liveActivityEnabled))
                     Stepper("再通知の間隔：\(store.state.settings.renotifyIntervalMinutes)分",
@@ -149,7 +124,7 @@ struct PhoneSettingsView: View {
                 }
 
                 Section("プライバシー") {
-                    Text("登録した内容（タスク・メモ・勤務・申し送り）は、この iPhone と、ペアリングした Apple Watch の中だけに保存されます。外部のサーバーには送りません。カレンダー連携をオンにした場合だけ、選んだカレンダーと予定の名前・日時をやりとりします。無料版の広告には、登録した内容やカレンダーの情報を一切渡しません。")
+                    Text("登録した内容（タスク・メモ）は、この iPhone と、ペアリングした Apple Watch の中だけに保存されます。外部のサーバーには送りません。カレンダー連携をオンにした場合だけ、選んだカレンダーと予定の名前・日時をやりとりします。広告の仕組みは入っていません。")
                         .font(.footnote)
                     Text("患者さんのお名前など、個人が分かる言葉はタスク名に入れないでください。")
                         .font(.footnote)
@@ -163,11 +138,18 @@ struct PhoneSettingsView: View {
                     }
                     LabeledContent("バージョン", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-")
                     LabeledContent("開発", value: Brand.developer)
+                    Text("すべての機能を無料で使えます。広告はなく、登録した内容を外に送ることもありません。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if let url = AppLinks.privacyPolicy {
+                        Link("プライバシーポリシー", destination: url)
+                    }
+                    Link("利用規約", destination: AppLinks.terms)
+                    Link("\(Brand.developer) の勤務表ソフト「オーダーシフト」", destination: AppLinks.orderShift)
                 }
             }
             .themedListBackground()
             .navigationTitle("設定")
-            .navigationDestination(isPresented: $showPro) { PhoneProView() }
         }
     }
 }

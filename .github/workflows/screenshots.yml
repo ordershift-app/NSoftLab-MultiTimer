@@ -105,8 +105,6 @@ jobs:
           # テーマカラーと画面の明るさを変えた例
           shoot "$IPHONE" com.nsoftlab.multitimer paused    iphone-12-一時停止中
           shoot "$IPHONE" com.nsoftlab.multitimer voiceAdd  iphone-13-音声で日時登録
-          shoot "$IPHONE" com.nsoftlab.multitimer review    iphone-14-申し送り前
-          shoot "$IPHONE" com.nsoftlab.multitimer pro       iphone-15-有料版の案内
           shoot "$IPHONE" com.nsoftlab.multitimer favoriteAdd iphone-16-お気に入りの追加
           shoot "$IPHONE" com.nsoftlab.multitimer tasks     iphone-7-ブルー       -screenshotTheme blue
           shoot "$IPHONE" com.nsoftlab.multitimer detail    iphone-8-ピンク       -screenshotTheme pink
@@ -118,7 +116,6 @@ jobs:
           shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp favorites watch-4-お気に入り
           shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp paused    watch-7-一時停止中
           shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp templates watch-8-テンプレート
-          shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp review    watch-9-申し送り前
           shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp home      watch-5-ブルー -screenshotTheme blue
           shoot "$WATCH" com.nsoftlab.multitimer.watchkitapp detail    watch-6-ピンク -screenshotTheme pink
 

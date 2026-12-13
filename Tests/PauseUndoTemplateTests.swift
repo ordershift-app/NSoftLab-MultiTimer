@@ -186,19 +186,15 @@ final class PauseUndoTemplateTests: XCTestCase {
         XCTAssertEqual(store.currentUndo()?.message, "3件を登録しました")
     }
 
-    func testTemplateOverFreeLimitRegistersNothingAndExplains() throws {
+    func testTemplateIsNotLimitedByActiveTasks() throws {
         let store = makeStore()
         try store.addTask(title: "既存", dueDate: clock.addingTimeInterval(60))
-        XCTAssertThrowsError(try store.startTemplate(dayShift())) {
-            XCTAssertEqual($0 as? TaskError, .templateOverLimit(needed: 3, available: 2, max: 3))
-        }
-        XCTAssertEqual(store.activeTasks.count, 1, "黙って一部だけ登録しない")
+        try store.startTemplate(dayShift())
+        XCTAssertEqual(store.activeTasks.count, 4)
     }
 
     func testTemplateDuplicateIsPrevented() throws {
-        var state = AppState()
-        state.isPro = true
-        let store = makeStore(state)
+        let store = makeStore(AppState())
         let template = dayShift()
         try store.startTemplate(template)
         XCTAssertThrowsError(try store.startTemplate(template)) {
@@ -359,15 +355,15 @@ final class CalendarSyncTests: XCTestCase {
         XCTAssertEqual(result.relink, [t.id: "E9"])
     }
 
-    func testStoreImportRespectsFreeLimit() {
+    func testStoreImportTakesAllFutureEvents() {
         var clock = now!
         let store = TaskStore(storage: MemoryStorage(), now: { clock })
         let events = (0..<5).map {
             CalendarEventSnapshot(key: "K\($0)", title: "予定\($0)", start: now.addingTimeInterval(Double($0 + 1) * 3600), lastModified: nil, isAllDay: false)
         }
         let result = store.importCalendarEvents(events)
-        XCTAssertEqual(result.imported, PlanLimits.freeMaxActiveTasks)
-        XCTAssertEqual(result.skipped, 5 - PlanLimits.freeMaxActiveTasks)
+        XCTAssertEqual(result.imported, 5)
+        XCTAssertEqual(result.skipped, 0)
         XCTAssertTrue(store.activeTasks.allSatisfy { $0.importedFromCalendar == true })
         clock = clock.addingTimeInterval(1)
         _ = clock
@@ -450,9 +446,9 @@ final class OpenTaskTests: XCTestCase {
         XCTAssertEqual(notifier.lastPlan.first { $0.kind == .nudge }?.fireDate, clock.addingTimeInterval(30 * 60))
     }
 
-    func testOpenTaskCountsTowardFreeLimit() throws {
+    func testManyOpenTasksCanBeAdded() throws {
         let store = makeStore()
-        for i in 0..<PlanLimits.freeMaxActiveTasks { try store.addOpenTask(title: "やりかけ\(i)") }
-        XCTAssertThrowsError(try store.addOpenTask(title: "もう1件"))
+        for i in 0..<5 { try store.addOpenTask(title: "やりかけ\(i)") }
+        XCTAssertEqual(store.openTasks.count, 5)
     }
 }

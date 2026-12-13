@@ -151,7 +151,7 @@ struct ProUpsellButton: View {
 
 /// 外部のページ
 enum AppLinks {
-    /// プライバシーポリシー（Info.plist の MTPrivacyPolicyURL。NsoftLab のホームページに置く）
+    /// プライバシーポリシー（Info.plist の MTPrivacyPolicyURL。N Soft Lab のホームページに置く）
     static var privacyPolicy: URL? {
         guard let text = Bundle.main.object(forInfoDictionaryKey: "MTPrivacyPolicyURL") as? String,
               !text.isEmpty else { return nil }

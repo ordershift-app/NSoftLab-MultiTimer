@@ -1,20 +1,14 @@
 import Charts
 import SwiftUI
 
-/// 振り返り（有料版）：自分の忘れ方の傾向を知る
+/// 振り返り：自分の忘れ方の傾向を知る
 struct PhoneInsightsView: View {
     @EnvironmentObject private var store: TaskStore
 
     var body: some View {
         let insights = store.insights()
         List {
-            if !store.limits.allowsInsights {
-                Section {
-                    Text("振り返りは有料版の機能です。")
-                        .foregroundStyle(.secondary)
-                    NavigationLink("有料版について") { PhoneProView() }
-                }
-            } else {
+            Group {
                 Section("直近\(insights.days)日") {
                     LabeledContent("完了した件数", value: "\(insights.completed)件")
                     LabeledContent("時間どおりに完了", value: insights.onTimeRate.map { "\(Int(($0 * 100).rounded()))%" } ?? "―")

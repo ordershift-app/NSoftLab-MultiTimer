@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 予定の登録：日付と時刻を決めて入れる。繰り返し（毎日・毎週・毎月○日・毎月 第○△曜日）は有料版
+/// 予定の登録：日付と時刻を決めて入れる。繰り返し（毎日・毎週・毎月○日・毎月 第○△曜日）も選べる
 struct PhoneScheduleEditView: View {
     enum RepeatChoice: String, CaseIterable, Identifiable {
         case none, daily, weekly, monthlyDay, monthlyWeekday
@@ -51,8 +51,6 @@ struct PhoneScheduleEditView: View {
         }
     }
 
-    private var canRepeat: Bool { store.limits.allowsBulkAndRepeat }
-
     var body: some View {
         NavigationStack {
             Form {
@@ -66,7 +64,6 @@ struct PhoneScheduleEditView: View {
                     Picker("繰り返し", selection: $repeatChoice) {
                         ForEach(RepeatChoice.allCases) { Text($0.label).tag($0) }
                     }
-                    .disabled(!canRepeat)
 
                     switch repeatChoice {
                     case .weekly:
@@ -94,9 +91,7 @@ struct PhoneScheduleEditView: View {
                 } header: {
                     Text("繰り返し")
                 } footer: {
-                    if !canRepeat {
-                        Text("繰り返しは有料版の機能です。1 回だけの予定は無料版でも入れられます。")
-                    } else if let rule {
+                    if let rule {
                         Text("\(ScheduleEngine.describe(rule)) \(DurationFormatter.clock(date)) にタスクを作って通知します。")
                     }
                 }

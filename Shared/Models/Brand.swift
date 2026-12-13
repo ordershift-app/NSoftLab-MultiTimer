@@ -5,9 +5,8 @@ import Foundation
 enum Brand {
     static let name = "TaskSave"
     static let nameKana = "タスクセーブ"
-    static let proName = "TaskSave Pro"
     static let tagline = "あなたに代わって、覚えておく。"
-    static let developer = "NsoftLab"
+    static let developer = "N Soft Lab"
     /// 製品サイト（予定。まだ公開していない）
     static let siteURL = "https://tasksave.nsoftlab.jp"
 }

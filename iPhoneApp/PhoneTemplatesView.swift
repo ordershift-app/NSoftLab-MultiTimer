@@ -44,8 +44,6 @@ struct PhoneTemplatesView: View {
             } footer: {
                 if store.state.templates.isEmpty {
                     Text("右上の＋で作れます。例：日勤開始（業務確認・巡回・物品確認・記録確認・申し送り準備）")
-                } else if let max = store.limits.maxActiveTasks {
-                    Text("タップでまとめて登録。無料版は同時に\(max)件まで動かせます。Apple Watch からも登録できます。")
                 } else {
                     Text("タップでまとめて登録。Apple Watch からも登録できます。")
                 }
@@ -184,9 +182,6 @@ struct TemplateEditView: View {
                 if let errorMessage {
                     Section {
                         Text(errorMessage).foregroundStyle(Theme.overdue)
-                        if errorMessage == TaskError.templateLimit(PlanLimits.freeMaxTemplates).localizedDescription && !store.state.isPro {
-                            ProUpsellButton()
-                        }
                     }
                 }
             }
