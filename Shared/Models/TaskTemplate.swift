@@ -1,6 +1,6 @@
 import Foundation
 
-/// 一括登録のテンプレート（「日勤開始」「外出準備」など）。
+/// 一括登録のテンプレート（「朝の確認」「外出準備」など）。
 /// 時間の間隔は利用者が決める。アプリが医学的な判断をして値を決めることはしない。
 struct TaskTemplate: Identifiable, Codable, Hashable, Sendable {
     var id = UUID()

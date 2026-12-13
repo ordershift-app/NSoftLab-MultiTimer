@@ -153,7 +153,7 @@ final class PauseUndoTemplateTests: XCTestCase {
     // MARK: - テンプレート
 
     private func dayShift() -> TaskTemplate {
-        TaskTemplate(name: "日勤開始", items: [
+        TaskTemplate(name: "朝の確認", items: [
             TemplateItem(title: "業務確認", timing: .after(0)),
             TemplateItem(title: "巡回", timing: .after(30 * 60)),
             TemplateItem(title: "物品確認", timing: .after(60 * 60)),
@@ -162,11 +162,11 @@ final class PauseUndoTemplateTests: XCTestCase {
 
     func testTemplateCRUDAndOrder() throws {
         let store = makeStore()
-        try store.addTemplate(name: "日勤開始", items: dayShift().items)
+        try store.addTemplate(name: "朝の確認", items: dayShift().items)
         try store.addTemplate(name: "外出準備", items: [TemplateItem(title: "戸締まり確認", timing: .after(600))])
-        XCTAssertEqual(store.state.templates.map(\.name), ["日勤開始", "外出準備"])
+        XCTAssertEqual(store.state.templates.map(\.name), ["朝の確認", "外出準備"])
         store.moveTemplates(from: IndexSet(integer: 1), to: 0)
-        XCTAssertEqual(store.state.templates.map(\.name), ["外出準備", "日勤開始"])
+        XCTAssertEqual(store.state.templates.map(\.name), ["外出準備", "朝の確認"])
         var edited = store.state.templates[0]
         edited.name = "おでかけ"
         try store.updateTemplate(edited)

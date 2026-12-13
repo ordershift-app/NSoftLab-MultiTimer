@@ -85,7 +85,7 @@ enum ScreenshotMode {
             Favorite(title: "血糖測定", duration: 60 * 60),
         ]
         state.templates = [
-            TaskTemplate(name: "日勤開始", items: [
+            TaskTemplate(name: "朝の確認", items: [
                 TemplateItem(title: "業務確認", timing: .after(0)),
                 TemplateItem(title: "巡回", timing: .after(30 * 60)),
                 TemplateItem(title: "物品確認", timing: .after(60 * 60)),
