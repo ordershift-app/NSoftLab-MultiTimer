@@ -1,0 +1,14 @@
+name: Runner check
+on:
+  workflow_dispatch:
+jobs:
+  mac15:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers
+  mac14:
+    runs-on: macos-14
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers
