@@ -90,7 +90,7 @@ enum ScreenshotMode {
                 TemplateItem(title: "巡回", timing: .after(30 * 60)),
                 TemplateItem(title: "物品確認", timing: .after(60 * 60)),
                 TemplateItem(title: "記録確認", timing: .after(120 * 60)),
-                TemplateItem(title: "申し送り準備", timing: .at(hour: 16, minute: 0)),
+                TemplateItem(title: "休憩の調整", timing: .at(hour: 16, minute: 0)),
             ]),
             TaskTemplate(name: "外出準備", items: [
                 TemplateItem(title: "洗濯物の取り込み", timing: .after(0)),

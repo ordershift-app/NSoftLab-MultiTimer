@@ -52,7 +52,7 @@ struct WatchVoiceAddView: View {
         .task {
             // 画面写真用：話しかけたあとの状態を見本で表示
             if ScreenshotMode.screen == "voice", text.isEmpty {
-                text = "点滴確認、30分後、明日の10時に申し送り"
+                text = "点滴確認、30分後、明日の10時に研修"
                 return
             }
             // 文字盤から開いたときなど、すぐ入力できるよう入力欄を選んだ状態にする

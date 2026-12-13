@@ -43,7 +43,7 @@ struct PhoneTemplatesView: View {
                 .onMove { store.moveTemplates(from: $0, to: $1) }
             } footer: {
                 if store.state.templates.isEmpty {
-                    Text("右上の＋で作れます。例：日勤開始（業務確認・巡回・物品確認・記録確認・申し送り準備）")
+                    Text("右上の＋で作れます。例：日勤開始（業務確認・巡回・物品確認・記録確認・休憩の調整）")
                 } else {
                     Text("タップでまとめて登録。Apple Watch からも登録できます。")
                 }
