@@ -101,7 +101,7 @@ struct WatchHomeView: View {
                         .foregroundStyle(.tint)
                     Text("未完了なし")
                         .font(.headline)
-                    Text("やろうと思ったら、上のマイクで「点滴確認」と言うだけ。終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
+                    Text("いましていることを、上のマイクで話すか、☆からタップで登録。終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

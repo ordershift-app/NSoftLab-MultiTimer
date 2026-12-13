@@ -27,10 +27,14 @@ struct PhoneHistoryView: View {
                     ContentUnavailableView {
                         Label("履歴はまだありません", systemImage: "clock")
                     } description: {
-                        Text("完了したタスクがここに残ります")
+                        Text("登録して完了したものが、ここに残ります")
                     }
                 } else {
                     List {
+                        Text("登録したものだけが並びます。その日にしたことすべてではありません。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .listRowBackground(Color.clear)
                         ForEach(groups) { group in
                             Section(group.day.formatted(.dateTime.month().day().weekday())) {
                                 ForEach(group.tasks) { task in

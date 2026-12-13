@@ -114,7 +114,7 @@ struct PhoneTasksView: View {
             ContentUnavailableView {
                 Label("やりかけはありません", systemImage: "checkmark.circle")
             } description: {
-                Text("やろうと思ったら、右上の＋で「点滴確認」のように名前だけ登録。終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
+                Text("いましていることを、右上の＋で「点滴確認」のように名前だけ登録。終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
             }
         } else {
             List {
