@@ -8,7 +8,8 @@ on:
 jobs:
   screenshots:
     name: iPhone・Apple Watch の画面写真
-    runs-on: macos-15
+    # macos-15 は順番が回ってこないことが続いた（2026-12-14）。新しい Mac（macOS 26・Xcode 26）を使う
+    runs-on: macos-latest
     timeout-minutes: 45
 
     steps:
@@ -37,8 +38,8 @@ jobs:
           sys.exit(f"{platform} のシミュレーターが見つかりません")
           PY
           }
-          IPHONE=$(pick iOS "iPhone 16 Pro|iPhone 16|iPhone")
-          WATCH=$(pick watchOS "Apple Watch Series 10 (46mm)|Apple Watch Series 10|Apple Watch Series|Apple Watch")
+          IPHONE=$(pick iOS "iPhone 17 Pro|iPhone 16 Pro|iPhone 17|iPhone 16|iPhone")
+          WATCH=$(pick watchOS "Apple Watch Series 11 (46mm)|Apple Watch Series 10 (46mm)|Apple Watch Series|Apple Watch")
           echo "iphone=$IPHONE" >> "$GITHUB_OUTPUT"
           echo "watch=$WATCH" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices available | grep -E "$IPHONE|$WATCH"

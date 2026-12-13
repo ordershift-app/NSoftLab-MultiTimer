@@ -22,7 +22,8 @@ concurrency:
 jobs:
   build-and-test:
     name: iPhone・Apple Watch のビルドとテスト
-    runs-on: macos-15
+    # macos-15 は順番が回ってこないことが続いた（2026-12-14）。新しい Mac（macOS 26・Xcode 26）を使う
+    runs-on: macos-latest
     timeout-minutes: 45
 
     steps:
