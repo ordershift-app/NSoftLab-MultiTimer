@@ -14,10 +14,12 @@ enum AppRoute: Equatable, Sendable {
     case today
     /// テンプレートの一覧
     case templates
+    /// お気に入り（文字盤から 1 タップで開き、もう 1 タップで登録）
+    case favorites
 }
 
 extension AppRoute {
-    /// multitimer://voice・multitimer://active・multitimer://today・multitimer://templates
+    /// multitimer://voice・multitimer://active・multitimer://today・multitimer://templates・multitimer://favorites
     init?(url: URL) {
         guard url.scheme == "multitimer" else { return nil }
         switch url.host {
@@ -25,6 +27,7 @@ extension AppRoute {
         case "active", "overdue": self = .active
         case "today": self = .today
         case "templates": self = .templates
+        case "favorites": self = .favorites
         default: return nil
         }
     }
@@ -35,6 +38,7 @@ extension AppRoute {
         case .active: return URL(string: "multitimer://active")!
         case .today: return URL(string: "multitimer://today")!
         case .templates: return URL(string: "multitimer://templates")!
+        case .favorites: return URL(string: "multitimer://favorites")!
         }
     }
 }
@@ -612,7 +616,7 @@ final class TaskStore: ObservableObject {
         commit(sendSync: false)
     }
 
-    /// 画面に戻ったときなど。期限切れの履歴を消し、通知を組み直す。
+    /// 画面に戻ったときなど。通知を組み直す。
     func refresh() {
         commit(sendSync: false)
     }

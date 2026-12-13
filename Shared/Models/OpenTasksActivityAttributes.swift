@@ -21,7 +21,7 @@ struct OpenTasksActivityAttributes: ActivityAttributes {
         var paused: Bool
 
         var displayTitle: String {
-            hideNames ? (overdueCount > 0 && openCount == 0 ? "期限超過" : "やりかけ") : title
+            hideNames ? (overdueCount > 0 && openCount == 0 ? "時間切れ" : "やりかけ") : title
         }
 
         var totalCount: Int { openCount + overdueCount }

@@ -81,6 +81,7 @@ struct WatchHomeView: View {
         case .voice: path = [.voice]
         case .active, .today: path = []
         case .templates: path = [.templates]
+        case .favorites: path = [.favorites]
         }
         store.route = nil
     }
@@ -126,10 +127,12 @@ struct WatchHomeView: View {
                 } footer: {
                     let overdue = store.overdueTasks(at: now).count
                     HStack {
-                        Text("未完了")
+                        Text("未完了 \(tasks.count)件")
                         Spacer()
-                        Text("\(overdue) / \(tasks.count) 件")
-                            .foregroundStyle(overdue > 0 ? Theme.overdue : Color.secondary)
+                        if overdue > 0 {
+                            Text("時間切れ \(overdue)件")
+                                .foregroundStyle(Theme.overdue)
+                        }
                     }
                     .font(.footnote)
                 }
@@ -211,12 +214,14 @@ struct WatchTaskRow: View {
                     .font(.headline)
                     .lineLimit(1)
                 if task.isOpenEnded {
-                    Text(task.note ?? "やりかけ")
-                        .font(.caption2)
-                        .foregroundStyle(.tint)
-                        .lineLimit(1)
+                    if let note = task.note {
+                        Text(note)
+                            .font(.caption2)
+                            .foregroundStyle(.tint)
+                            .lineLimit(1)
+                    }
                 } else if overdue {
-                    Text("未完了")
+                    Text("時間切れ")
                         .font(.caption2)
                         .foregroundStyle(Theme.overdue)
                 } else {
@@ -227,9 +232,10 @@ struct WatchTaskRow: View {
             }
             Spacer(minLength: 4)
             if task.isOpenEnded {
-                Image(systemName: "hand.point.up.left.fill")
+                // 指のマークは意味が分かりにくいので、字で出す
+                Text("やりかけ")
+                    .font(.caption2.bold())
                     .foregroundStyle(.tint)
-                    .font(.title3)
             } else if overdue {
                 Image(systemName: "exclamationmark.circle.fill")
                     .foregroundStyle(Theme.overdue)

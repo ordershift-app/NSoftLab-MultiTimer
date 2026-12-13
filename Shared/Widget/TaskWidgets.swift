@@ -2,9 +2,10 @@ import SwiftUI
 import WidgetKit
 
 // Apple Watch の文字盤と iPhone のロック画面のウィジェット（同じコードを両方で使う）。
-// 3 種類を用意し、1 つの文字盤・ロック画面に複数並べられる。
+// 4 種類を用意し、1 つの文字盤・ロック画面に複数並べられる。
 // ・すぐ登録：タップで音声登録の画面を開く
-// ・件数：未完了・期限超過・一時停止中を表示し、タップで未完了の一覧を開く
+// ・お気に入り：タップでお気に入りを開く（もう 1 タップで登録＝2 タップ）
+// ・件数：未完了・時間切れ・一時停止中を表示し、タップで未完了の一覧を開く
 // ・次の予定：次のタスク名・時刻・残り時間（名前を隠す設定あり）
 // 表示は OS が決めた間隔で更新されるため、即時の反映は保証しない。
 
@@ -19,6 +20,7 @@ enum WidgetFamilies {
 private enum WidgetLinks {
     static let voice = URL(string: "multitimer://voice")!
     static let active = URL(string: "multitimer://active")!
+    static let favorites = URL(string: "multitimer://favorites")!
 }
 
 struct TaskEntry: TimelineEntry {
@@ -49,10 +51,10 @@ struct TaskEntry: TimelineEntry {
         return next.isOpenEnded ? "やりかけ：\(next.title)" : next.title
     }
 
-    /// 「未完了：3件」「期限超過：2件」「未完了なし」「通知停止中」
+    /// 「未完了：3件」「時間切れ：2件」「未完了なし」「通知停止中」
     var statusText: String {
         if isPaused { return "通知停止中" }
-        if overdueCount > 0 { return "期限超過：\(overdueCount)件" }
+        if overdueCount > 0 { return "時間切れ：\(overdueCount)件" }
         if activeCount > 0 { return "未完了：\(activeCount)件" }
         return "未完了なし"
     }
@@ -179,6 +181,64 @@ struct QuickAddWidget: Widget {
     }
 }
 
+// MARK: - お気に入り
+
+struct FavoritesWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: TaskEntry
+
+    var body: some View {
+        content
+            .widgetURL(WidgetLinks.favorites)
+            .containerBackground(for: .widget) { Color.clear }
+            .accessibilityLabel("お気に入りを開く")
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch family {
+        #if os(watchOS)
+        case .accessoryCorner:
+            Image(systemName: "star.fill")
+                .font(.title3)
+                .widgetLabel("お気に入り")
+        #endif
+        case .accessoryInline:
+            Label("お気に入りで登録", systemImage: "star.fill")
+        case .accessoryRectangular:
+            HStack {
+                Image(systemName: "star.circle.fill")
+                    .font(.title)
+                VStack(alignment: .leading) {
+                    Text("お気に入り")
+                        .font(.headline)
+                    Text("タップして選ぶだけ")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            ZStack {
+                AccessoryWidgetBackground()
+                Image(systemName: "star.fill")
+                    .font(.title2)
+            }
+        }
+    }
+}
+
+struct FavoritesWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "FavoritesWidget", provider: TaskTimelineProvider()) { entry in
+            FavoritesWidgetView(entry: entry)
+        }
+        .configurationDisplayName("お気に入り")
+        .description("タップでお気に入りを開きます。選ぶだけで登録できます")
+        .supportedFamilies(WidgetFamilies.accessory)
+    }
+}
+
 // MARK: - 件数
 
 struct CountWidgetView: View {
@@ -213,7 +273,7 @@ struct CountWidgetView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Label(entry.isPaused ? "通知停止中" : "未完了：\(entry.activeCount)件", systemImage: symbol)
                     .font(.headline)
-                Text("期限超過：\(entry.overdueCount)件")
+                Text("時間切れ：\(entry.overdueCount)件")
                     .foregroundStyle(entry.overdueCount > 0 ? Theme.overdue : .secondary)
                 if entry.openCount > 0 {
                     Text("やりかけ：\(entry.openCount)件")
@@ -246,7 +306,7 @@ struct CountWidget: Widget {
             CountWidgetView(entry: entry)
         }
         .configurationDisplayName("未完了の件数")
-        .description("未完了・期限超過の件数と一時停止中の表示。タップで未完了の一覧を開きます")
+        .description("未完了・時間切れの件数と一時停止中の表示。タップで未完了の一覧を開きます")
         .supportedFamilies(WidgetFamilies.accessory)
     }
 }
@@ -270,7 +330,7 @@ struct NextTaskWidgetView: View {
                 Text("終わったら完了")
                     .foregroundStyle(.secondary)
             } else if entry.nextIsOverdue {
-                Text("期限超過")
+                Text("時間切れ")
                     .foregroundStyle(Theme.overdue)
             } else {
                 Text(next.dueDate, style: .timer)
@@ -299,7 +359,7 @@ struct NextTaskWidgetView: View {
                 if entry.nextIsOpen {
                     Text(entry.nextTitle)
                 } else if entry.nextIsOverdue {
-                    Text("\(entry.nextTitle) 期限超過")
+                    Text("\(entry.nextTitle) 時間切れ")
                 } else {
                     Text("\(entry.nextTitle) ") + Text(next.dueDate, style: .timer)
                 }

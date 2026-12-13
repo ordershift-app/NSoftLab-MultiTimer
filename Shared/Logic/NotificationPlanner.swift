@@ -195,7 +195,7 @@ enum NotificationPlanner {
             let overdueCount = timed.filter { $0.dueDate < day }.count
             var body = todayCount > 0 ? "本日の予定は\(todayCount)件です。" : "本日の予定はありません。"
             if overdueCount > 0 {
-                body += "期限を過ぎた未完了タスクが\(overdueCount)件あります。"
+                body += "時間切れのタスクが\(overdueCount)件あります。"
             }
             if openCount > 0 {
                 body += "やりかけが\(openCount)件あります。"

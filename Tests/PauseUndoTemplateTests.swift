@@ -243,7 +243,7 @@ final class NotificationPlannerTests: XCTestCase {
         let morning = plan.filter { $0.kind == .morningSummary }
         XCTAssertEqual(morning.count, 7)
         XCTAssertEqual(morning.first?.fireDate, calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 7)))
-        XCTAssertEqual(morning.first?.body, "本日の予定は2件です。期限を過ぎた未完了タスクが1件あります。")
+        XCTAssertEqual(morning.first?.body, "本日の予定は2件です。時間切れのタスクが1件あります。")
         XCTAssertTrue(morning[1].body.contains("時点の件数"), "先の日の件数は確定ではないと分かるようにする")
     }
 
@@ -388,7 +388,7 @@ final class OpenTaskTests: XCTestCase {
         XCTAssertEqual(added.first?.isOpenEnded, true)
         XCTAssertEqual(store.openTasks.map(\.title), ["点滴確認"])
         clock = clock.addingTimeInterval(3 * 3600)
-        XCTAssertTrue(store.overdueTasks(at: clock).isEmpty, "時間がないので期限超過にはならない")
+        XCTAssertTrue(store.overdueTasks(at: clock).isEmpty, "時間がないので時間切れにはならない")
         XCTAssertTrue(store.upcomingTasks(at: clock).isEmpty)
     }
 

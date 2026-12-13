@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 未完了通知画面：完了 / あとで通知
+/// タスクの詳細：完了 / あとで通知（［完了］を上に置く）
 struct WatchTaskDetailView: View {
     let taskID: UUID
     @EnvironmentObject private var store: TaskStore
@@ -23,18 +23,11 @@ struct WatchTaskDetailView: View {
                             Text("やりかけ")
                                 .font(.headline)
                                 .foregroundStyle(.tint)
-                            Text("終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                            // どこまでやったかを話して残す
-                            TextField("どこまでやったか", text: Binding(
-                                get: { task.note ?? "" },
-                                set: { store.setNote(taskID, $0) }
-                            ))
                         } else if task.isOverdue(at: context.date) {
-                            Text("まだ完了していません")
+                            Text("時間切れ・まだ終わっていません")
+                                .font(.headline)
                                 .foregroundStyle(Theme.overdue)
+                                .multilineTextAlignment(.center)
                         } else {
                             Text(task.dueDate, style: .timer)
                                 .font(.title2.monospacedDigit().weight(.semibold))
@@ -44,6 +37,7 @@ struct WatchTaskDetailView: View {
                                 .foregroundStyle(.secondary)
                         }
 
+                        // いちばん大事な［完了］は、下へ動かさなくても押せる場所に置く
                         if task.isActive {
                             Button {
                                 store.complete(taskID)
@@ -68,6 +62,18 @@ struct WatchTaskDetailView: View {
                                 }
                                 .frame(maxWidth: .infinity)
                             }
+                        }
+
+                        if task.isActive && task.isOpenEnded {
+                            // どこまでやったかを話して残す
+                            TextField("どこまでやったか", text: Binding(
+                                get: { task.note ?? "" },
+                                set: { store.setNote(taskID, $0) }
+                            ))
+                            Text("終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                         }
                     }
                 }

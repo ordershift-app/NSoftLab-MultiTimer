@@ -6,6 +6,7 @@ import WidgetKit
 struct MultiTimerPhoneWidgets: WidgetBundle {
     var body: some Widget {
         QuickAddWidget()
+        FavoritesWidget()
         CountWidget()
         NextTaskWidget()
         OpenTasksLiveActivity()

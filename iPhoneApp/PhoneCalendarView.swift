@@ -236,7 +236,7 @@ private struct CalendarItemRow: View {
                     .foregroundStyle(.secondary)
             case .active:
                 if task.dueDate <= Date() {
-                    Text("未完了")
+                    Text("時間切れ")
                         .font(.caption.bold())
                         .foregroundStyle(Theme.overdue)
                 }

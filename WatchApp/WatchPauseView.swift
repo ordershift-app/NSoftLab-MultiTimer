@@ -13,7 +13,7 @@ struct WatchPauseView: View {
                     Button(PauseOption.label(minutes)) { pause(minutes) }
                 }
             } footer: {
-                Text("止めている間もタイマーは進み、期限切れも記録します。再開したときに未完了があれば 1 回だけお知らせします。")
+                Text("止めている間もタイマーは進み、時間切れも記録します。再開したときに未完了があれば 1 回だけお知らせします。")
             }
             Section("時間を選ぶ") {
                 Stepper(value: $customMinutes, in: 5...PlanLimits.maxPauseMinutes, step: 5) {

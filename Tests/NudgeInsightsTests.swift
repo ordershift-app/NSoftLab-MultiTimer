@@ -102,5 +102,7 @@ final class NudgeInsightsTests: XCTestCase {
     func testReviewURLIsNoLongerRouted() {
         XCTAssertNil(AppRoute(url: URL(string: "multitimer://review")!))
         XCTAssertEqual(AppRoute(url: URL(string: "multitimer://voice")!), .voice)
+        XCTAssertEqual(AppRoute(url: URL(string: "multitimer://favorites")!), .favorites)
+        XCTAssertEqual(AppRoute.favorites.url.absoluteString, "multitimer://favorites")
     }
 }

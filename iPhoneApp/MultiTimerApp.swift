@@ -75,7 +75,7 @@ struct PhoneRootView: View {
             case .voice, .active, .today:
                 tab = 0
                 if route != .voice { store.route = nil }
-            case .templates:
+            case .templates, .favorites:
                 tab = 2
                 store.route = nil
             case nil:

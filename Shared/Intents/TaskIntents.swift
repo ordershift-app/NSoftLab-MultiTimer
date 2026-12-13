@@ -37,7 +37,7 @@ struct AddTaskIntent: AppIntent {
 /// 未完了のタスクの件数を聞く
 struct ActiveCountIntent: AppIntent {
     static var title: LocalizedStringResource = "未完了の件数"
-    static var description = IntentDescription("未完了のタスクと、期限を過ぎたタスクの件数を伝えます。")
+    static var description = IntentDescription("未完了のタスクと、時間切れのタスクの件数を伝えます。")
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -47,7 +47,7 @@ struct ActiveCountIntent: AppIntent {
         let overdue = store.overdueTasks(at: Date()).count
         if active == 0 { return .result(dialog: "未完了のタスクはありません") }
         if overdue == 0 { return .result(dialog: IntentDialog("未完了のタスクは\(active)件です")) }
-        return .result(dialog: IntentDialog("未完了のタスクは\(active)件、そのうち期限を過ぎたものが\(overdue)件です"))
+        return .result(dialog: IntentDialog("未完了のタスクは\(active)件、そのうち時間切れが\(overdue)件です"))
     }
 }
 

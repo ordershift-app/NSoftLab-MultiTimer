@@ -5,6 +5,7 @@ import WidgetKit
 struct MultiTimerWatchWidgets: WidgetBundle {
     var body: some Widget {
         QuickAddWidget()
+        FavoritesWidget()
         CountWidget()
         NextTaskWidget()
     }

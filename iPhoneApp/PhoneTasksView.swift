@@ -124,7 +124,7 @@ struct PhoneTasksView: View {
                             row(task, now: now)
                         }
                     } header: {
-                        Text("未完了（時間を過ぎています）")
+                        Text("時間切れ（まだ終わっていません）")
                             .foregroundStyle(Theme.overdue)
                     }
                 }
@@ -132,9 +132,8 @@ struct PhoneTasksView: View {
                     Section {
                         ForEach(open) { task in row(task, now: now) }
                     } header: {
+                        // 説明は空のときの案内と詳細画面に出すので、一覧には出さない
                         Text("やりかけ")
-                    } footer: {
-                        Text("時間を決めずに登録したもの。終わるまで\(store.state.settings.nudgeIntervalMinutes)分おきに知らせます")
                     }
                 }
                 if !upcoming.isEmpty {
@@ -215,7 +214,7 @@ struct PhoneTaskRow: View {
                     .font(.subheadline.bold())
                     .foregroundStyle(.tint)
             } else if overdue {
-                Text("未完了")
+                Text("時間切れ")
                     .font(.subheadline.bold())
                     .foregroundStyle(Theme.overdue)
             } else if task.dueDate.timeIntervalSince(now) > 24 * 60 * 60 {
@@ -409,7 +408,7 @@ struct PhoneCustomPauseView: View {
                     }
                     .frame(height: 140)
                 } footer: {
-                    Text("止めている間もタイマーは進み、期限切れも記録します。最長12時間です。")
+                    Text("止めている間もタイマーは進み、時間切れも記録します。最長12時間です。")
                 }
             }
             .navigationTitle("通知を一時停止")
