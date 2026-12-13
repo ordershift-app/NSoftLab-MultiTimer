@@ -151,16 +151,11 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertEqual(store.activeTasks.count, 2)
     }
 
-    func testWorkModeFiltersFavorites() throws {
-        var state = AppState()
-        state.favorites = [
-            Favorite(title: "共通", duration: 60),
-            Favorite(title: "日勤", duration: 60, mode: .day),
-            Favorite(title: "夜勤", duration: 60, mode: .night),
-        ]
-        state.settings.currentMode = .night
-        let store = makeStore(state)
-        XCTAssertEqual(store.visibleFavorites.map(\.title), ["共通", "夜勤"])
+    func testOldWorkModeDataStillDecodes() throws {
+        // 前の版の保存データ（勤務別モードつき）も読める。モードは無視してすべて出す
+        let json = #"{"tasks":[],"favorites":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"夜勤","duration":60,"mode":"night"}],"settings":{"currentMode":"day"}}"#
+        let state = try JSONDecoder().decode(AppState.self, from: Data(json.utf8))
+        XCTAssertEqual(state.favorites.map(\.title), ["夜勤"])
     }
 
     // MARK: お気に入り

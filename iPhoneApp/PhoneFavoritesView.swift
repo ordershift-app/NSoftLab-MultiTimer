@@ -12,11 +12,6 @@ struct PhoneFavoritesView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let mode = store.state.settings.currentMode {
-                    Section {
-                        Label("勤務モード：\(mode.label)", systemImage: "person.badge.clock")
-                    }
-                }
                 Section {
                     NavigationLink {
                         PhoneTemplatesView()
@@ -29,11 +24,11 @@ struct PhoneFavoritesView: View {
                         Text("右上の＋から追加できます。「点滴確認」「服薬」などのよく使う項目から選べます。")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(store.visibleFavorites) { favorite in
+                    ForEach(store.state.favorites) { favorite in
                         row(favorite)
                     }
                     .onDelete { offsets in
-                        let ids = Set(offsets.map { store.visibleFavorites[$0].id })
+                        let ids = Set(offsets.map { store.state.favorites[$0].id })
                         store.deleteFavorites(ids)
                     }
                 } footer: {
@@ -97,11 +92,6 @@ struct PhoneFavoritesView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(favorite.title)
                     .font(.headline)
-                if let mode = favorite.mode {
-                    Text(mode.label)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
             }
             Spacer()
             Text(DurationFormatter.text(favorite.duration))
@@ -140,7 +130,7 @@ struct PhoneFavoritesView: View {
     }
 
     private func startSelected() {
-        let chosen = store.visibleFavorites.filter { selection.contains($0.id) }
+        let chosen = store.state.favorites.filter { selection.contains($0.id) }
         do {
             try store.startFavorites(chosen)
             message = "\(chosen.count)件を開始しました"
@@ -159,7 +149,6 @@ struct FavoriteEditView: View {
     @State private var title = ""
     @State private var hours = 0
     @State private var minutes = 5
-    @State private var mode: WorkMode?
     @State private var errorMessage: String?
 
     var body: some View {
@@ -207,12 +196,6 @@ struct FavoriteEditView: View {
                     }
                     .frame(height: 140)
                 }
-                Section {
-                    Picker("表示する勤務モード", selection: $mode) {
-                        Text("すべて").tag(WorkMode?.none)
-                        ForEach(WorkMode.allCases) { Text($0.label).tag(Optional($0)) }
-                    }
-                }
                 if let errorMessage {
                     Section {
                         Text(errorMessage).foregroundStyle(Theme.overdue)
@@ -240,7 +223,6 @@ struct FavoriteEditView: View {
         let total = Int(original.duration)
         hours = total / 3600
         minutes = (total % 3600) / 60
-        mode = original.mode
     }
 
     private func save() {
@@ -249,10 +231,9 @@ struct FavoriteEditView: View {
             if var favorite = original {
                 favorite.title = title
                 favorite.duration = duration
-                favorite.mode = mode
                 try store.updateFavorite(favorite)
             } else {
-                try store.addFavorite(title: title, duration: duration, mode: mode)
+                try store.addFavorite(title: title, duration: duration)
             }
             dismiss()
         } catch {

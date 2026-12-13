@@ -1,9 +1,18 @@
 name: Build
 
+# macOS の実行時間は無料枠を 10 倍の速さで使う（無料枠は月 2,000 分＝macOS で約 200 分）。
+# 文書だけの変更では動かさない。必要なときは手動（gh workflow run build.yml）でも動かせる。
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/workflows/screenshots.yml'
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
 
 concurrency:

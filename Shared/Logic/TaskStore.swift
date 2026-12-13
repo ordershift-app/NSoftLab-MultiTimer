@@ -121,12 +121,6 @@ final class TaskStore: ObservableObject {
         }
     }
 
-    /// 勤務別モードを考慮したお気に入り
-    var visibleFavorites: [Favorite] {
-        guard let mode = state.settings.currentMode else { return state.favorites }
-        return state.favorites.filter { $0.mode == nil || $0.mode == mode }
-    }
-
     func task(id: UUID) -> TaskItem? {
         state.tasks.first { $0.id == id }
     }
@@ -511,9 +505,9 @@ final class TaskStore: ObservableObject {
 
     // MARK: - お気に入り
 
-    func addFavorite(title: String, duration: TimeInterval, mode: WorkMode? = nil) throws {
+    func addFavorite(title: String, duration: TimeInterval) throws {
         guard duration > 0 else { throw TaskError.invalidDuration }
-        state.favorites.append(Favorite(title: Self.normalizedTitle(title), duration: duration, mode: mode))
+        state.favorites.append(Favorite(title: Self.normalizedTitle(title), duration: duration))
         touchFavorites()
     }
 

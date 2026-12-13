@@ -1,7 +1,7 @@
 import XCTest
 @testable import MultiTimer
 
-/// どこまでやったか・やりかけの知らせ方・振り返り・テンプレートの数
+/// どこまでやったか・やりかけの知らせ方・テンプレートの数
 @MainActor
 final class NudgeInsightsTests: XCTestCase {
     private var clock = Date(timeIntervalSince1970: 1_800_000_000)
@@ -75,27 +75,6 @@ final class NudgeInsightsTests: XCTestCase {
         let hours = plan.filter { $0.kind == .nudge }.map { calendar.component(.hour, from: $0.fireDate) }
         XCTAssertFalse(hours.isEmpty)
         XCTAssertTrue(hours.allSatisfy { $0 >= 7 && $0 < 22 }, "\(hours)")
-    }
-
-    // MARK: - 振り返り
-
-    func testInsightsCountLateTasksAndOpenHours() throws {
-        let store = makeStore()
-        let onTime = try store.addTask(title: "検温", dueDate: clock.addingTimeInterval(10 * 60))
-        let late = try store.addTask(title: "点滴交換", dueDate: clock.addingTimeInterval(20 * 60))
-        let open = try store.addOpenTask(title: "記録")
-        clock = clock.addingTimeInterval(12 * 60)
-        store.complete(onTime.id)
-        clock = clock.addingTimeInterval(30 * 60)
-        store.complete(late.id)
-        store.complete(open.id)
-
-        let insights = store.insights(at: clock)
-        XCTAssertEqual(insights.completed, 3)
-        XCTAssertEqual(insights.onTimeRate, 0.5)
-        XCTAssertEqual(insights.averageOpenMinutes, 42)
-        XCTAssertEqual(insights.lateTitles, [TaskInsights.TitleCount(title: "点滴交換", count: 1)])
-        XCTAssertEqual(insights.openByHour.reduce(0, +), 1)
     }
 
     func testHiddenNamesKeepNoteOutOfNudge() throws {

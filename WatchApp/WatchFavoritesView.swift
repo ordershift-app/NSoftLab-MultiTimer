@@ -8,18 +8,13 @@ struct WatchFavoritesView: View {
 
     var body: some View {
         List {
-            if let mode = store.state.settings.currentMode {
-                Text(mode.label)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
             Section {
-                if store.visibleFavorites.isEmpty {
+                if store.state.favorites.isEmpty {
                     Text("iPhone の「お気に入り」で追加できます")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(store.visibleFavorites) { favorite in
+                ForEach(store.state.favorites) { favorite in
                     Button {
                         start(favorite)
                     } label: {

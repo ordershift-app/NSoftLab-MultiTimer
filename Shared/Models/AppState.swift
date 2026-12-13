@@ -7,8 +7,6 @@ struct AppSettings: Codable, Equatable, Sendable {
     var renotifyCount: Int = 3
     /// 「あとで通知」で延ばす時間（分）
     var snoozeMinutes: Int = 5
-    /// 勤務別モード。nil は指定なし
-    var currentMode: WorkMode?
     /// テーマカラー（ボタンや残り時間の色）
     var themeColor: ThemeColor = .mono
     /// 画面の明るさ（iPhone のみ。Apple Watch は常に黒）
@@ -104,7 +102,6 @@ extension AppSettings {
         renotifyIntervalMinutes = try c.decodeIfPresent(Int.self, forKey: .renotifyIntervalMinutes) ?? d.renotifyIntervalMinutes
         renotifyCount = try c.decodeIfPresent(Int.self, forKey: .renotifyCount) ?? d.renotifyCount
         snoozeMinutes = try c.decodeIfPresent(Int.self, forKey: .snoozeMinutes) ?? d.snoozeMinutes
-        currentMode = try c.decodeIfPresent(WorkMode.self, forKey: .currentMode)
         themeColor = try c.decodeIfPresent(ThemeColor.self, forKey: .themeColor) ?? d.themeColor
         appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
         nudgeIntervalMinutes = try c.decodeIfPresent(Int.self, forKey: .nudgeIntervalMinutes) ?? d.nudgeIntervalMinutes

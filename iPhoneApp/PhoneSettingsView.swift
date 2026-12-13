@@ -40,17 +40,6 @@ struct PhoneSettingsView: View {
                 }
 
                 Section {
-                    Picker("いまの勤務", selection: settingBinding(\.currentMode)) {
-                        Text("指定なし").tag(WorkMode?.none)
-                        ForEach(WorkMode.allCases) { Text($0.label).tag(Optional($0)) }
-                    }
-                } header: {
-                    Text("勤務別モード")
-                } footer: {
-                    Text("選んだ勤務に合うお気に入りだけを表示します。")
-                }
-
-                Section {
                     Stepper("やりかけを知らせる間隔：\(store.state.settings.nudgeIntervalMinutes)分",
                             value: settingBinding(\.nudgeIntervalMinutes), in: 5...120, step: 5)
                     Toggle("はじめは早めに知らせる（5分後・15分後）", isOn: settingBinding(\.nudgeEscalation))
